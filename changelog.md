@@ -8,7 +8,7 @@ Explored the opam package `mock` and rejected it as a runtime (no computed
 results, no polymorphic functions); designed companion modules owning the
 unit's types, per-function handles, existential calls for polymorphic
 functions, and a global call sequence. A hand-written prototype compiled and
-ran on OCaml 5.5.2. Decisions recorded in the design document.
+ran on OCaml 5.5.2. Not implemented yet.
 
 ## 2026-12-15: Logo and its provenance (branch `logo`, not merged)
 
@@ -38,6 +38,5 @@ stubs.
 
 ## 2026-12-15: Project set-up
 
-Design document reviewed and amended, research paper (Shao & Appel,
-*Smartest Recompilation*) ingested into `local/papers/`, local opam switch,
-git repository.
+Design reviewed and amended against the literature (Shao & Appel,
+*Smartest Recompilation*), local opam switch, git repository.
