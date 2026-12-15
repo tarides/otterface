@@ -10,8 +10,9 @@ Two tools. **otterface** infers the *outerface* of an OCaml compilation unit
 (a minimized `.mlo` signature of what it uses from other modules).
 **mockerface** turns signatures (`.mlo` / `.mli` / `.cmi`) into mock
 modules, either type-check-only (`.mli` + `.cmi`) or, with `--stubs`, failing
-stubs (`.ml` + `.cmo`). README.md states the user-facing behaviour and
-promises.
+stubs (`.ml` + `.cmo`). README.md is the front page; `doc/otterface.md` and
+`doc/mockerface.md` state each tool's user-facing behaviour and promises;
+CONTRIBUTING.md covers building and testing.
 
 ## Contributing
 
@@ -23,7 +24,8 @@ asking for review.
   repository; `backlog.md` is gitignored and the maintainer's own. Do not
   create one. Bug fixes, tests and documentation can go straight to a pull
   request; open an issue first for a new feature, a new option, or anything
-  that changes a promise stated in README.md.
+  that changes a promise stated in `doc/otterface.md` or
+  `doc/mockerface.md`.
 - **Record the change in `changelog.md`.** Add an entry at the top, most
   recent first, in the existing form: `## YYYY-MM-DD: <title>`, then a short
   paragraph in the past tense saying what changed and why.
@@ -41,9 +43,10 @@ asking for review.
 
 Run commands from the project root, through `opam exec --` (not
 `eval $(opam env)`), so that a local switch in `_opam/` is picked up. The
-switch needs OCaml 5.5.2, dune and cmdliner; README.md gives the command to
-create a local one. The cram tests' expected output was recorded with OCaml
-5.5.2 and names that version, so another compiler version fails them.
+switch needs OCaml 5.5.2, dune and cmdliner; CONTRIBUTING.md gives the
+command to create a local one. The cram tests' expected output was recorded
+with OCaml 5.5.2 and names that version, so another compiler version fails
+them.
 
 ```sh
 opam exec -- dune build
@@ -132,9 +135,9 @@ print, recompile and reprint identically.
 
 The promise of `--stubs` (always links; starts unless a linked module holds a
 value no stub can build; fails at the first call to a stub) is stated in
-README.md, `lib/mock/stubs.mli` and the `--stubs` help. Keep them in sync,
-along with the counts of values with no dummy that README quotes (from
-`stdlib-stubs.t` and `@selftest`).
+`doc/mockerface.md`, `lib/mock/stubs.mli` and the `--stubs` help. Keep them
+in sync, along with the counts of values with no dummy that
+`doc/mockerface.md` quotes (from `stdlib-stubs.t` and `@selftest`).
 
 ## otterface (lib/outer, bin/otterface)
 

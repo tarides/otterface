@@ -2,6 +2,13 @@
 
 Completed work, most recent first.
 
+## 2026-12-15: README split into manuals
+
+README.md is now a front page (what the tools are, install, a quick
+start). Each tool's manual moved to `doc/otterface.md` and
+`doc/mockerface.md`, building and testing to CONTRIBUTING.md; CLAUDE.md
+points to them, including for the `--stubs` promise it keeps in sync.
+
 ## 2026-12-15: otterface MVP
 
 `otterface -- COMPILE-COMMAND` infers a unit's outerface: it mocks every
