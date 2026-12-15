@@ -1,6 +1,8 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Guidance for AI coding agents, and the people driving them, working on
+otterface. Machine- or person-specific notes go in `CLAUDE.local.md`
+(gitignored), never here.
 
 ## What this is
 
@@ -9,14 +11,39 @@ Otterface will infer the *outerface* of an OCaml compilation unit (a minimal
 exists so far: it turns signatures (`.mlo` / `.mli` / `.cmi`) into mock
 modules, either type-check-only (`.mli` + `.cmi`) or, with `--stubs`, failing
 stubs (`.ml` + `.cmo`). README.md states the user-facing behaviour and
-promises. The design document is linked from `CLAUDE.local.md` when present
-(read it with the Claude Docs connector).
+promises.
+
+## Contributing
+
+AI-assisted contributions are welcome. Whoever opens the pull request
+answers for it: understand the change, and run the checks below before
+asking for review.
+
+- **Direction belongs to the maintainer.** The roadmap is not in the
+  repository; `backlog.md` is gitignored and the maintainer's own. Do not
+  create one. Bug fixes, tests and documentation can go straight to a pull
+  request; open an issue first for a new feature, a new option, or anything
+  that changes a promise stated in README.md.
+- **Record the change in `changelog.md`.** Add an entry at the top, most
+  recent first, in the existing form: `## YYYY-MM-DD: <title>`, then a short
+  paragraph in the past tense saying what changed and why.
+- **Checks:** `dune build` with no warnings, `dune runtest`, and
+  `dune build @selftest` when `lib/` or `bin/` changed; `dune fmt` before
+  committing (see Commands).
+- **Licence:** ISC (`LICENSE.md`); contributions are accepted under it. Do
+  not copy code from the OCaml compiler's sources: they are LGPL-2.1, and a
+  copied file would have to keep that licence. Calling `compiler-libs` is
+  fine.
+- **Commits:** one topic per commit, with a message that says why. Credit an
+  AI assistant with a `Co-Authored-By:` trailer.
 
 ## Commands
 
-The project has a local opam switch in `_opam/` (OCaml 5.5.2, dune,
-cmdliner only); `opam exec --` selects it when run from the project root.
-Never use `eval $(opam env)`.
+Run commands from the project root, through `opam exec --` (not
+`eval $(opam env)`), so that a local switch in `_opam/` is picked up. The
+switch needs OCaml 5.5.2, dune and cmdliner; README.md gives the command to
+create a local one. The cram tests' expected output was recorded with OCaml
+5.5.2 and names that version, so another compiler version fails them.
 
 ```sh
 opam exec -- dune build
@@ -25,8 +52,11 @@ opam exec -- dune runtest test/mockerface/stubs.t     # one cram test
 opam exec -- dune promote                              # accept new cram output
 opam exec -- dune build @selftest                      # ~15 s, not in runtest
 opam exec -- dune exec -- mockerface --help
-opam exec --switch=default -- dune fmt                 # ocamlformat is not in _opam
 ```
+
+Formatting uses ocamlformat 0.30.0 (`.ocamlformat`), which is not a
+dependency. Run `dune fmt` from a switch that has it, e.g.
+`opam exec --switch=<that switch> -- dune fmt`.
 
 `@selftest` runs `test/self/run.sh`: mockerface on its own interfaces and on
 its dependencies (compiler-libs.common, cmdliner, unix), then type-checks its
@@ -96,9 +126,9 @@ print, recompile and reprint identically.
 
 The promise of `--stubs` (always links; starts unless a linked module holds a
 value no stub can build; fails at the first call to a stub) is stated in
-README.md, `lib/mock/stubs.mli`, the `--stubs` help and the design document.
-Keep them in sync, along with the counts of values with no dummy that README
-quotes (from `stdlib-stubs.t` and `@selftest`).
+README.md, `lib/mock/stubs.mli` and the `--stubs` help. Keep them in sync,
+along with the counts of values with no dummy that README quotes (from
+`stdlib-stubs.t` and `@selftest`).
 
 ## Gotchas
 
@@ -108,5 +138,5 @@ quotes (from `stdlib-stubs.t` and `@selftest`).
   never silently add `+str` and the like.
 - Cram tests list every `.cmi` of `ocamlc -where`; their expected output
   depends on the OCaml version.
-- `local/` (research papers dossier, images), `CLAUDE.local.md` and
-  `backlog.md` are gitignored: at hand-off, commit `changelog.md` only.
+- Gitignored: `backlog.md` (the maintainer's), `CLAUDE.local.md` (each
+  person's own notes) and `local/`.
