@@ -104,3 +104,7 @@ The project has a local opam switch (`_opam/`, created with
 `opam switch create . ocaml-base-compiler.5.5.2 --deps-only`) holding only
 the compiler, dune and cmdliner. It has no `ocamlformat`; format with
 `opam exec --switch=default -- dune fmt`.
+
+## License
+
+ISC, copyright Tarides; see [LICENSE.md](LICENSE.md).

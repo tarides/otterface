@@ -4,9 +4,14 @@
 
 (generate_opam_files true)
 
+(source
+ (github tarides/otterface))
+
 (authors "Cuihtlauac Alvarado <cuihtlauac@tarides.com>")
 
 (maintainers "Cuihtlauac Alvarado <cuihtlauac@tarides.com>")
+
+(license ISC)
 
 (package
  (name otterface)

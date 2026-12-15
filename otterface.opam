@@ -4,6 +4,9 @@ synopsis:
   "Infer the outerface of an OCaml compilation unit, and mock signatures"
 maintainer: ["Cuihtlauac Alvarado <cuihtlauac@tarides.com>"]
 authors: ["Cuihtlauac Alvarado <cuihtlauac@tarides.com>"]
+license: "ISC"
+homepage: "https://github.com/tarides/otterface"
+bug-reports: "https://github.com/tarides/otterface/issues"
 depends: [
   "dune" {>= "3.17"}
   "ocaml" {>= "5.5"}
@@ -24,3 +27,4 @@ build: [
     "@doc" {with-doc}
   ]
 ]
+dev-repo: "git+https://github.com/tarides/otterface.git"
