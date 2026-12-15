@@ -12,18 +12,33 @@
 #    abstract types owned by another unit, such as Ident.Set.empty).
 # 4b. Link it against the real compiler-libs and stubs of cmdliner and unix:
 #    it starts, and stops at its first call to a stub.
+# 5. Otterface on units of lib/ and bin/, compiled as dune does: three units
+#    of lib/sig (quick), or every unit (full). Each outerface goes through
+#    mockerface, and the unit must compile against those mocks alone.
 #
 # Exits non-zero when a step does not give the expected outcome.
 #
-# Usage: run.sh MOCKERFACE BUILD_ROOT
+# Usage: run.sh MOCKERFACE OTTERFACE BUILD_ROOT quick|full
 #   MOCKERFACE  the mockerface executable
+#   OTTERFACE   the otterface executable
 #   BUILD_ROOT  dune's build context (_build/default): compiled interfaces
 #               and copies of the sources of lib/ and bin/
-# Run it with: opam exec -- dune build @selftest
+#   quick|full  how many units step 5 covers (a few minutes, or about half
+#               an hour)
+# Run it with: opam exec -- dune build @selftest (quick) or @selftest-full
 set -eu
 
 case $1 in /*) mockerface=$1 ;; *) mockerface=$(pwd)/$1 ;; esac
-root=$(cd "$2" && pwd)
+case $2 in /*) otterface=$2 ;; *) otterface=$(pwd)/$2 ;; esac
+root=$(cd "$3" && pwd)
+scope=$4
+case $scope in
+  quick | full) ;;
+  *)
+    echo "run.sh: quick or full, not $scope"
+    exit 2
+    ;;
+esac
 stdlib=$(ocamlc -where)
 lib=$(dirname "$stdlib")
 
@@ -142,3 +157,74 @@ cd ..
 out=$(./cli-stubs.byte --help 2>&1 | head -1 || true)
 echo "linked; it starts and stops at its first call to a stub: $out"
 case $out in *cli/cmdliner.ml*"Assertion failed"*) ;; *) fail "step 4b" ;; esac
+
+echo "== 5. otterface on its own units ($scope), checked by mockerface"
+sig=lib/sig/.otterface_sig.objs/byte
+mock=lib/mock/.mockerface.objs/byte
+outer=lib/outer/.otterface_outer.objs/byte
+cl="$stdlib/compiler-libs"
+flags="-strict-sequence -strict-formats -short-paths -no-alias-deps"
+mkdir mlo
+# One unit: its source, object directory, alias module to open (or -), the
+# prefix of its object files, then its -I directories.
+outerface() { # src obj open prefix dir...
+  src=$1 obj=$2 open=$3 prefix=$4
+  shift 4
+  incs=""
+  for d in "$@"; do incs="$incs -I $d"; done
+  if [ "$open" = - ]; then opens=""; else opens="-open $open"; fi
+  base=$(basename "$src" .ml)
+  case $prefix in
+    dune__exe__) unit=dune__exe__Main ;;
+    *)
+      cap=$(echo "$base" | awk '{ print toupper(substr($0,1,1)) substr($0,2) }')
+      unit=$prefix$cap
+      ;;
+  esac
+  # Files named after the source: both executables' units are
+  # dune__exe__Main.
+  key=$(echo "$src" | tr / _)
+  start=$(date +%s)
+  (cd "$root" && "$otterface" -o "$work/mlo/$key.mlo" -- ocamlc $flags \
+    -I "$obj" $incs $opens -o "$obj/$unit.cmo" -c -impl "$src") ||
+    fail "step 5: otterface on $src"
+  "$mockerface" "mlo/$key.mlo" -o "mocks-$key" 2> /dev/null ||
+    fail "step 5: mockerface on the outerface of $src"
+  mkdir "out-$key"
+  mli=$root/$(dirname "$src")/$base.mli
+  if [ -f "$mli" ]; then
+    ocamlc -c -nocwd $flags -I "mocks-$key" $opens \
+      -o "out-$key/$unit.cmi" "$mli" || fail "step 5: $mli against its mocks"
+    cmi="-cmi-file out-$key/$unit.cmi"
+  else
+    cmi=""
+  fi
+  ocamlc -c -nocwd $flags -I "mocks-$key" $opens $cmi \
+    -o "out-$key/$unit.cmo" -impl "$root/$src" ||
+    fail "step 5: $src against its mocks"
+  echo "$src: $(grep -c '^module' "mlo/$key.mlo") modules," \
+    "$(wc -l < "mlo/$key.mlo") lines, $(($(date +%s) - start)) s"
+}
+if [ "$scope" = quick ]; then
+  for f in ocamlc deps printer; do
+    outerface "lib/sig/$f.ml" $sig Otterface_sig otterface_sig__ \
+      "$cl" "$stdlib/unix"
+  done
+  exit 0
+fi
+for f in "$root"/lib/sig/*.ml; do
+  outerface "lib/sig/$(basename "$f")" $sig Otterface_sig otterface_sig__ \
+    "$cl" "$stdlib/unix"
+done
+for f in "$root"/lib/mock/*.ml; do
+  outerface "lib/mock/$(basename "$f")" $mock Mockerface mockerface__ \
+    "$cl" $sig
+done
+for f in "$root"/lib/outer/*.ml; do
+  outerface "lib/outer/$(basename "$f")" $outer Otterface_outer \
+    otterface_outer__ "$cl" "$stdlib/unix" $sig
+done
+outerface bin/mockerface/main.ml bin/mockerface/.main.eobjs/byte - \
+  dune__exe__ "$lib/cmdliner" "$cl" "$stdlib/unix" $mock $sig
+outerface bin/otterface/main.ml bin/otterface/.main.eobjs/byte - \
+  dune__exe__ "$lib/cmdliner" "$cl" "$stdlib/unix" $outer $sig

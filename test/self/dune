@@ -1,12 +1,39 @@
-; mockerface on itself and on its dependencies (about 15 s, so not part of
-; runtest): opam exec -- dune build @selftest
+; mockerface and otterface on themselves and on their dependencies, not part
+; of runtest. @selftest runs otterface on three units (a few minutes);
+; @selftest-full on every unit (about half an hour).
+;   opam exec -- dune build @selftest
+;   opam exec -- dune build @selftest-full
 
 (rule
  (alias selftest)
  (deps
   run.sh
   %{bin:mockerface}
+  %{bin:otterface}
   (alias_rec %{project_root}/lib/all)
   (alias_rec %{project_root}/bin/all))
  (action
-  (run sh %{dep:run.sh} %{bin:mockerface} %{workspace_root})))
+  (run
+   sh
+   %{dep:run.sh}
+   %{bin:mockerface}
+   %{bin:otterface}
+   %{workspace_root}
+   quick)))
+
+(rule
+ (alias selftest-full)
+ (deps
+  run.sh
+  %{bin:mockerface}
+  %{bin:otterface}
+  (alias_rec %{project_root}/lib/all)
+  (alias_rec %{project_root}/bin/all))
+ (action
+  (run
+   sh
+   %{dep:run.sh}
+   %{bin:mockerface}
+   %{bin:otterface}
+   %{workspace_root}
+   full)))
