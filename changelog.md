@@ -2,6 +2,13 @@
 
 Completed work, most recent first.
 
+## 2026-12-15: Ready for publication as tarides/otterface
+
+ISC licence, copyright Tarides; opam metadata pointing to
+github.com/tarides/otterface; CLAUDE.md rewritten for any contributor
+(contributing rules, setup that assumes no particular machine) with a
+Contributing section in README.md; the backlog kept out of the repository.
+
 ## 2026-12-15: Design of mockerface level 3 (test doubles)
 
 Explored the opam package `mock` and rejected it as a runtime (no computed

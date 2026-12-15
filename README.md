@@ -105,6 +105,12 @@ The project has a local opam switch (`_opam/`, created with
 the compiler, dune and cmdliner. It has no `ocamlformat`; format with
 `opam exec --switch=default -- dune fmt`.
 
+## Contributing
+
+Bug reports and pull requests are welcome; open an issue before working on a
+new feature. [CLAUDE.md](CLAUDE.md) holds the project's conventions and
+checks; it is written for AI coding agents but serves people too.
+
 ## License
 
 ISC, copyright Tarides; see [LICENSE.md](LICENSE.md).
