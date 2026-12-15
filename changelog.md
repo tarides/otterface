@@ -34,6 +34,33 @@ Faults found on real units, each fixed with a test:
 - mockerface compiled mocks with the current directory first on the load
   path, so a real `.cmi` there shadowed a mock: it now uses `-nocwd`.
 
+Faults found by review, each fixed with a test:
+
+- `Deps` let the initial `open Stdlib` shadow a unit named like a Stdlib
+  module (a sibling `Option`); the compiler does the opposite. This also
+  affected mockerface's compilation order;
+- the mocks of `Stdlib` (with `--mock-stdlib`) and of units only `-H`
+  provides sat with the others, so they shadowed what the real ones do not:
+  each now sits in a directory of its own;
+- a name only the unit's `.mli` used was unchecked: its `.cmti` is walked
+  too;
+- binding operators (`let*`) and rebound exceptions were not fingerprinted,
+  so pruning could make them resolve elsewhere; nor were `with module`
+  constraints, class paths and `#t` or `M.(...)` patterns;
+- `CamlinternalLazy`, `CamlinternalOO` and `CamlinternalMod`, which only
+  translation loads, were never mocked: a lazy pattern, an object or a
+  recursive module made otterface fail;
+- the reference build added `-nocwd`, so a command that compiles as given,
+  with a `.cmi` in the current directory, was refused;
+- constructors and fields were marked unused by type name only, so a
+  namesake type's uses hid them;
+- `-args` files were not read, dump flags (`-dsource`, ...) were kept;
+- an interrupt left the work directory behind;
+- the final error hid why the unpruned mocks failed.
+
+Each check no longer reads the real Stdlib map, computes the dependency
+graph twice, or reprints unchanged mocks.
+
 The design document's corrections (mock layout, unit names, functor
 parameters and module types left whole, Stdlib isolation, matching on every
 check, checking up to translation) await review there as suggestions.

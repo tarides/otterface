@@ -76,7 +76,7 @@ If `_build` looks inconsistent (a target that dune will not rebuild), run
 The compiler is used in two ways: in-process through `compiler-libs` (parse,
 print, build typing environments) and as a subprocess (`ocamlc -c`) to
 compile and thereby check every generated file. The subprocess `ocamlc` must
-be the version mockerface was built with (`Ocamlc.check_version`).
+be the version the tool was built with (`Ocamlc.check_version`).
 
 Pipeline (`bin/mockerface/main.ml`):
 
@@ -144,9 +144,9 @@ Pipeline (`bin/otterface/main.ml`):
    `-o`, the `.mli` next to the source, `-I`/`-H`/`-open`; output and warning
    flags dropped; `-pp`/`-ppx` refused).
 2. `Check.create` compiles the unit as given with `-bin-annot -stop-after
-   lambda` into a scratch directory; `Walk.read` on its `.cmt` is the
-   reference: a fingerprint of every resolved path (with its type), every
-   constructor and field used, and the inferred signature.
+   lambda` into a scratch directory; `Walk.read` on its `.cmt` and `.cmti`
+   is the reference: a fingerprint of every resolved path (with its type),
+   every constructor and field used, and the inferred signatures.
 3. `Prune.start`: one `Mock.t` per imported interface (printed from the real
    `.cmi`, real `Types.signature` kept for variance and the contract),
    seeded (values/exceptions the unit names, types reachable from what is
@@ -161,12 +161,21 @@ recompiles the changed mocks and their dependents (old and new); each
 recompiled mock must be matched by its real interface (`Includemod`); the
 unit is compiled against the mocks alone and its fingerprint compared.
 
+`test/ddmin` checks `Ddmin` (1-minimality, order, removing everything
+first); `test/mockdir` checks that after a mock fails to compile, the mocks
+it made stale are recompiled by the next call. Both run in `runtest`.
+
 Rules, each from a real failure:
 
 - the check runs with `-nostdlib` plus a directory holding only the real
-  `stdlib.cmi` and `camlinternalFormatBasics.cmi`: with the standard library
-  directory on the load path, a removed `Stdlib__X` mock is silently replaced
-  by the real one;
+  `stdlib.cmi` and `camlinternalFormatBasics.cmi` (their mocks with
+  `--mock-stdlib`): with the standard library directory on the load path, a
+  removed `Stdlib__X` mock is silently replaced by the real one;
+- a mock sits where its real unit was: the compiler adds the units of the
+  directory of `stdlib.cmi` before opening Stdlib and the others after, so
+  that a sibling named `Option` shadows `Stdlib.Option`
+  (`Typemod.initial_env`; `Deps` does the same). Units only `-H` provides
+  get a mock directory that the unit sees through `-H`;
 - every check matches the real interfaces against the recompiled mocks:
   removing `Types.extension_constructor` left `Types.signature_item`
   referring to the *predefined* `extension_constructor`, which compiles;
@@ -181,6 +190,10 @@ Rules, each from a real failure:
 - the unit is checked up to translation (`-stop-after lambda`), and
   `Camlinternal*` units are never seeded: compiling `Lazy.force` needs
   `CamlinternalLazy.force_lazy_block`, which typing alone never asks for;
+  `CamlinternalLazy`, `CamlinternalOO` and `CamlinternalMod`, which only
+  translation loads, are always among the starting mocks;
+- the unit's `.mli` is walked too: a name only the interface uses must
+  resolve as before;
 - the fingerprint prints types on one line and reads `Stdlib__X` as `X`
   (`Walk.normalize`): the mock of compiler-libs' `Misc`, which shadows
   `Stdlib` with a submodule, must spell `Stdlib__Digest.t` what the real
