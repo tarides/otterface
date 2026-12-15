@@ -10,7 +10,7 @@ let ocamlc =
   { Ocamlc.exe = "ocamlc"; includes = []; opens = []; nostdlib = false }
 
 let () =
-  let t = Mockdir.create ocamlc ~dir in
+  let t = Mockdir.create ocamlc ~place:(fun _ -> dir) in
   let run mocks =
     match Mockdir.compile ~quiet:true t mocks with
     | _ -> Ok ()

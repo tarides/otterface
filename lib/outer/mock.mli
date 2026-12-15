@@ -1,12 +1,19 @@
 (** A mock under pruning: the signature printed from a real [.cmi], with the
     real signature at hand for what printing loses (variance). *)
 
-type t = {
+type t = private {
   name : string;  (** The compilation unit, e.g. [Stdlib__List]. *)
   cmi : string;  (** The real [.cmi]. *)
   real : Types.signature;
   signature : Parsetree.signature;
+  text : string Lazy.t;  (** The [.mli] text of [signature], printed once. *)
 }
+
+val with_signature : t -> Parsetree.signature -> t
+(** The same mock with another signature. *)
+
+val text : t -> string
+(** The [.mli] text of the mock. *)
 
 val load : string -> t
 (** [load cmi] reads a real [.cmi]; the load path must be initialised. Raises as

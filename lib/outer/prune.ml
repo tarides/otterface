@@ -14,17 +14,17 @@ let start ?(log = ignore) check =
               else if relaxed = [] then "seeded, outlined"
               else "seeded, outlined, except " ^ String.concat ", " relaxed));
         mocks
-    | Mock_fails n when strict n ->
+    | Mock_fails (n, _) when strict n ->
         log ("taking " ^ n ^ " whole: its seeded or outlined mock fails");
         go (n :: relaxed) all
     | _ when not all ->
         log "taking every mock whole: the seeded or outlined ones fail";
         go relaxed true
-    | _ ->
+    | Mock_fails (_, why) | Unit_fails why ->
         raise
           (Check.Error
-             "the unit does not type-check the same way against mocks of its \
-              unpruned dependencies; please report it")
+             ("the unit does not compile the same way against mocks of its \
+               unpruned dependencies (please report it):\n" ^ why))
   in
   go [] false
 
@@ -156,7 +156,7 @@ let replace mocks (mock : Mock.t) path sg =
   List.map
     (fun (m : Mock.t) ->
       if m.name = mock.name then
-        { m with signature = Mock.set path sg m.signature }
+        Mock.with_signature m (Mock.set path sg m.signature)
       else m)
     mocks
 
@@ -164,10 +164,7 @@ let find mocks name = List.find (fun (m : Mock.t) -> m.name = name) mocks
 
 let key mocks =
   String.concat "\000"
-    (List.map
-       (fun (m : Mock.t) ->
-         m.name ^ "\001" ^ Otterface_sig.Mockdir.text (Mock.source m))
-       mocks)
+    (List.map (fun (m : Mock.t) -> m.name ^ "\001" ^ Mock.text m) mocks)
 
 let pass ~log check mocks =
   let names =

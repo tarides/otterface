@@ -40,16 +40,18 @@ exception Failed of string * string
 
 type t = {
   ocamlc : Ocamlc.t;
-  dir : string;
+  place : string -> string;
   compiled : (string, string * string list) Hashtbl.t;
 }
 
-let create ocamlc ~dir =
-  mkdir_p dir;
-  { ocamlc; dir; compiled = Hashtbl.create 16 }
+let create ocamlc ~place = { ocamlc; place; compiled = Hashtbl.create 16 }
 
-let dir t = t.dir
-let base t name = Filename.concat t.dir (Source.file_name name)
+let base t name =
+  let dir = t.place name in
+  mkdir_p dir;
+  Filename.concat dir (Source.file_name name)
+
+let cmi t name = base t name ^ ".cmi"
 
 let forget t name =
   Hashtbl.remove t.compiled name;
@@ -84,7 +86,9 @@ let compile ?quiet t mocks =
           forget t name;
           let mli = base t name ^ ".mli" in
           write mli text;
-          match Ocamlc.compile ?quiet t.ocamlc ~dir:t.dir ~name mli with
+          match
+            Ocamlc.compile ?quiet t.ocamlc ~dir:(t.place name) ~name mli
+          with
           | () ->
               Hashtbl.replace t.compiled name (text, deps);
               go (name :: changed) rest

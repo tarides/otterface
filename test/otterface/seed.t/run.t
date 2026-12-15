@@ -13,9 +13,9 @@ Hashtbl.Make, which needs T.equal and T.hash.
   > EOF
   $ ocamlc -c bar.mli
   $ printf 'let t = Bar.make ()\n' > foo.ml
-  $ otterface -v -o foo.mlo -- ocamlc -c -I . foo.ml 2>&1 | grep -v ' items \|checks in'
+  $ otterface -v -o foo.mlo -- ocamlc -c -I . foo.ml 2>&1 | grep -v -e ' items ' -e 'checks in'
   otterface: taking Bar whole: its seeded or outlined mock fails
-  otterface: starting from 4 mocks (seeded, outlined, except Bar)
+  otterface: starting from 8 mocks (seeded, outlined, except Bar)
   $ cat foo.mlo
   module Bar : sig type 'a tbl val make : unit -> int tbl end
   $ mockerface foo.mlo -o mocks

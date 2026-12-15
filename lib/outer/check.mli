@@ -11,8 +11,8 @@ exception Error of string
 val create : Command.t -> mode -> work:string -> t
 (** Compiles the unit as given (its [.mli] first, if any) into [work], with
     [-bin-annot], as far as translation ([-stop-after lambda]), and walks its
-    [.cmt]: the reference. Raises [Error] with the compiler's output if it
-    fails. *)
+    [.cmt] and [.cmti]: the reference. Raises [Error] with the compiler's output
+    if it fails. *)
 
 val reference : t -> Walk.t
 
@@ -29,10 +29,12 @@ val mocks :
 
 type outcome =
   | Passes
-  | Mock_fails of string
-      (** The mock of this unit does not compile, or the real interface does not
-          match it. *)
-  | Unit_fails  (** The unit does not compile, or resolves names differently. *)
+  | Mock_fails of string * string
+      (** [(unit, why)]: the mock of [unit] does not compile, or the real
+          interface does not match it. *)
+  | Unit_fails of string
+      (** Why the unit does not compile against the mocks, or resolves names
+          differently. *)
 
 val diagnose : t -> Mock.t list -> outcome
 (** A check that says why it fails; not memoized. *)

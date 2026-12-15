@@ -68,62 +68,82 @@ let global_head p =
   let id = Path.head p in
   if Ident.global id then Some (Ident.name id) else None
 
-let read file =
-  let cmt = Cmt_format.read_cmt file in
-  let str =
-    match cmt.cmt_annots with
-    | Implementation str -> str
-    | _ -> failwith (file ^ ": not the .cmt of an implementation")
-  in
-  let facts = ref [] and used = ref [] and values = ref [] in
-  let types = ref [] in
-  let module_uses = ref [] in
-  let add s = facts := s :: !facts in
+type acc = {
+  mutable facts : string list;
+  mutable used : (string * string) list;
+  mutable values : string list;
+  mutable types : string list;
+  mutable module_uses : string list;
+}
+
+(* The iterator over a typed tree: every path that resolves a name, as a
+   fact. *)
+let iterator acc =
+  let add s = acc.facts <- s :: acc.facts in
   let path tag p = add (tag ^ Path.name p) in
-  let cstr (c : Data_types.constructor_description) =
+  let value p ty =
+    add ("v:" ^ Path.name p ^ " : " ^ print Printtyp.type_expr ty);
+    acc.values <- Path.last p :: acc.values
+  in
+  (* [used] keys a constructor or field by its type's path, through module
+     aliases, so that it can be told apart from a namesake elsewhere. *)
+  let owner env ty = Path.name (Env.normalize_type_path None env ty) in
+  let cstr env (c : Data_types.constructor_description) =
     let ty = Data_types.cstr_res_type_path c in
     add ("c:" ^ c.cstr_name ^ "/" ^ Path.name ty);
-    types := Path.last ty :: !types;
-    used := (Path.last ty, c.cstr_name) :: !used
+    acc.types <- Path.last ty :: acc.types;
+    acc.used <- (owner env ty, c.cstr_name) :: acc.used
   in
-  let label ~use (l : Data_types.label_description) =
+  let label env ~use (l : Data_types.label_description) =
     let ty = Data_types.lbl_res_type_path l in
     add ("l:" ^ l.lbl_name ^ "/" ^ Path.name ty);
-    types := Path.last ty :: !types;
-    if use then used := (Path.last ty, l.lbl_name) :: !used
+    acc.types <- Path.last ty :: acc.types;
+    if use then acc.used <- (owner env ty, l.lbl_name) :: acc.used
   in
   let super = Tast_iterator.default_iterator in
   let expr it (e : expression) =
+    let env = e.exp_env in
     (match e.exp_desc with
-    | Texp_ident (p, _, _) ->
-        add ("v:" ^ Path.name p ^ " : " ^ print Printtyp.type_expr e.exp_type);
-        values := Path.last p :: !values
-    | Texp_construct (_, c, _) -> cstr c
-    | Texp_field (_, _, l) | Texp_setfield (_, _, l, _) -> label ~use:true l
+    | Texp_ident (p, _, _) -> value p e.exp_type
+    | Texp_construct (_, c, _) -> cstr env c
+    | Texp_field (_, _, l) | Texp_setfield (_, _, l, _) -> label env ~use:true l
     | Texp_record { fields; _ } ->
         Array.iter
           (fun (l, def) ->
-            label l
+            label env l
               ~use:(match def with Overridden _ -> true | Kept _ -> false))
           fields
     | Texp_new (p, _, _) -> path "k:" p
+    | Texp_letop { let_; ands; _ } ->
+        List.iter
+          (fun (b : binding_op) -> value b.bop_op_path b.bop_op_type)
+          (let_ :: ands)
     | _ -> ());
     super.expr it e
   in
   let pat : type k. Tast_iterator.iterator -> k general_pattern -> unit =
    fun it p ->
+    let env = p.pat_env in
     (match p.pat_desc with
-    | Tpat_construct (_, c, _, _) -> cstr c
+    | Tpat_construct (_, c, _, _) -> cstr env c
     | Tpat_record (fields, _) ->
-        List.iter (fun (_, l, _) -> label ~use:true l) fields
+        List.iter (fun (_, l, _) -> label env ~use:true l) fields
     | _ -> ());
+    List.iter
+      (fun (extra, _, _) ->
+        match extra with
+        | Tpat_type (p, _) -> path "t:" p
+        | Tpat_open (p, _, _) -> path "o:" p
+        | _ -> ())
+      p.pat_extra;
     super.pat it p
   in
   let typ it (t : core_type) =
     (match t.ctyp_desc with
     | Ttyp_constr (p, _, _) ->
         path "t:" p;
-        types := Path.last p :: !types
+        acc.types <- Path.last p :: acc.types
+    | Ttyp_class (p, _, _) -> path "k:" p
     | _ -> ());
     super.typ it t
   in
@@ -131,7 +151,9 @@ let read file =
     (match m.mod_desc with
     | Tmod_ident (p, _) ->
         path "m:" p;
-        Option.iter (fun n -> module_uses := n :: !module_uses) (global_head p)
+        Option.iter
+          (fun n -> acc.module_uses <- n :: acc.module_uses)
+          (global_head p)
     | _ -> ());
     super.module_expr it m
   in
@@ -142,25 +164,80 @@ let read file =
     | _ -> ());
     super.module_type it m
   in
+  let with_constraint it (c : with_constraint) =
+    (match c with
+    | Twith_module (p, _) | Twith_modsubst (p, _) -> path "m:" p
+    | _ -> ());
+    super.with_constraint it c
+  in
+  let class_expr it (c : class_expr) =
+    (match c.cl_desc with Tcl_ident (p, _, _) -> path "k:" p | _ -> ());
+    super.class_expr it c
+  in
+  let extension_constructor it (e : extension_constructor) =
+    (match e.ext_kind with
+    | Text_rebind (p, _) ->
+        path "x:" p;
+        acc.used <- ("exn", Path.last p) :: acc.used
+    | _ -> ());
+    super.extension_constructor it e
+  in
   let open_declaration it (o : open_declaration) =
     match o.open_expr.mod_desc with
     | Tmod_ident (p, _) -> path "o:" p
     | _ -> super.open_declaration it o
   in
-  let it =
-    { super with expr; pat; typ; module_expr; module_type; open_declaration }
-  in
-  it.structure it str;
-  add ("sig:" ^ print Printtyp.signature str.str_type);
   {
-    fingerprint = List.sort compare !facts;
-    used = List.sort_uniq compare !used;
-    values = List.sort_uniq compare !values;
-    types = List.sort_uniq compare !types;
-    module_uses = List.sort_uniq compare !module_uses;
+    super with
+    expr;
+    pat;
+    typ;
+    module_expr;
+    module_type;
+    with_constraint;
+    class_expr;
+    extension_constructor;
+    open_declaration;
+  }
+
+let read file =
+  let cmt = Cmt_format.read_cmt file in
+  let acc =
+    { facts = []; used = []; values = []; types = []; module_uses = [] }
+  in
+  let it = iterator acc in
+  let tag, sg =
+    match cmt.cmt_annots with
+    | Implementation str ->
+        it.structure it str;
+        ("sig:", str.str_type)
+    | Interface sg ->
+        it.signature it sg;
+        ("mli-sig:", sg.sig_type)
+    | _ -> failwith (file ^ ": not the .cmt or .cmti of a unit")
+  in
+  acc.facts <- (tag ^ print Printtyp.signature sg) :: acc.facts;
+  {
+    fingerprint = List.sort compare acc.facts;
+    used = List.sort_uniq compare acc.used;
+    values = List.sort_uniq compare acc.values;
+    types = List.sort_uniq compare acc.types;
+    module_uses = List.sort_uniq compare acc.module_uses;
     imports =
       List.filter_map
         (fun (name, _) -> if name = cmt.cmt_modname then None else Some name)
         cmt.cmt_imports
       |> List.sort_uniq compare;
+  }
+
+let union a b =
+  let merge x y = List.sort_uniq compare (x @ y) in
+  {
+    fingerprint =
+      List.sort compare (a.fingerprint @ List.map (( ^ ) "mli:") b.fingerprint);
+    used = merge a.used b.used;
+    values = merge a.values b.values;
+    types = merge a.types b.types;
+    module_uses = merge a.module_uses b.module_uses;
+    imports = merge a.imports b.imports;
   }

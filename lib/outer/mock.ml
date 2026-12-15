@@ -6,15 +6,25 @@ type t = {
   cmi : string;
   real : Types.signature;
   signature : Parsetree.signature;
+  text : string Lazy.t;
 }
+
+let source m = { Source.name = m.name; file = m.cmi; signature = m.signature }
+
+let with_signature m signature =
+  let m = { m with signature; text = lazy "" } in
+  { m with text = lazy (Otterface_sig.Mockdir.text (source m)) }
+
+let text m = Lazy.force m.text
 
 let load cmi =
   let real = (Cmi_format.read_cmi cmi).cmi_sign in
   match Source.load cmi with
-  | [ s ] -> { name = s.name; cmi; real; signature = s.signature }
+  | [ s ] ->
+      with_signature
+        { name = s.name; cmi; real; signature = []; text = lazy "" }
+        s.signature
   | _ -> assert false
-
-let source m = { Source.name = m.name; file = m.cmi; signature = m.signature }
 
 (* The real declaration of type [name] in submodules [path] of [sg]. *)
 let rec real_decl sg path name =
@@ -186,7 +196,7 @@ let outline m =
         | _ -> Some item)
       sg
   in
-  { m with signature = map_signature f m.signature }
+  with_signature m (map_signature f m.signature)
 
 let seed ~values ~exceptions ~types m =
   let f _ sg =
@@ -208,7 +218,7 @@ let seed ~values ~exceptions ~types m =
         | _ -> Some item)
       sg
   in
-  { m with signature = map_signature f m.signature }
+  with_signature m (map_signature f m.signature)
 
 let type_names m =
   let names = ref [] in

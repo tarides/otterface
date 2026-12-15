@@ -17,7 +17,8 @@ When the code relies on the equation, it stays.
   module Bar : sig type t = int val x : t val f : t -> unit end
 
 A re-exported variant keeps its constructors but loses the equation it does
-not need. Baz, which the unit never imports, starts as an outline.
+not need. Baz, which the unit never names, is imported through Qux's
+definition, seeded, and pruned away.
 
   $ cat > baz.mli <<'EOF'
   > type w = A | B

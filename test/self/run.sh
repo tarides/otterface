@@ -188,8 +188,8 @@ outerface() { # src obj open prefix dir...
   (cd "$root" && "$otterface" -o "$work/mlo/$key.mlo" -- ocamlc $flags \
     -I "$obj" $incs $opens -o "$obj/$unit.cmo" -c -impl "$src") ||
     fail "step 5: otterface on $src"
-  "$mockerface" "mlo/$key.mlo" -o "mocks-$key" 2> /dev/null ||
-    fail "step 5: mockerface on the outerface of $src"
+  "$mockerface" "mlo/$key.mlo" -o "mocks-$key" 2> "mock-$key.err" ||
+    { cat "mock-$key.err"; fail "step 5: mockerface on the outerface of $src"; }
   mkdir "out-$key"
   mli=$root/$(dirname "$src")/$base.mli
   if [ -f "$mli" ]; then

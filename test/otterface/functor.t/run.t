@@ -63,3 +63,18 @@ would change the unit's own interface.
         val unused : int
       end
   end
+
+A module type the unit only re-exports becomes abstract; one it seals a
+structure with stays whole.
+
+  $ cat > sig.mli <<'EOF'
+  > module type S = sig val x : int end
+  > val unused : int
+  > EOF
+  $ ocamlc -c sig.mli
+  $ printf 'module type T = Sig.S\n' > reexport.ml
+  $ otterface -- ocamlc -c -I . reexport.ml
+  module Sig : sig module type S end
+  $ printf 'module M : Sig.S = struct let x = 1 end\n' > seal.ml
+  $ otterface -- ocamlc -c -I . seal.ml
+  module Sig : sig module type S  = sig val x : int end end

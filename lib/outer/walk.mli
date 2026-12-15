@@ -1,16 +1,19 @@
-(** What a unit's typed tree ([.cmt]) says about its use of other modules. *)
+(** What a unit's typed trees ([.cmt], [.cmti]) say about its use of other
+    modules. *)
 
 type t = {
   fingerprint : string list;
-      (** Sorted. Every resolved path of a value (with its type at that use),
-          type constructor, module, module type and open; every constructor and
-          record field used, with the type it belongs to; and the unit's
-          inferred signature. Two builds of the unit with the same fingerprint
-          resolve every name to the same item at the same type. *)
+      (** Sorted. Every resolved path of a value (with its type at that use;
+          [let*] operators included), type constructor, class, module, module
+          type, open and rebound exception; every constructor and record field
+          used, with the type it belongs to; and the unit's inferred signature.
+          Two builds of the unit with the same fingerprint resolve every name to
+          the same item at the same type. *)
   used : (string * string) list;
-      (** [(type name, constructor or field name)] of the constructors and
-          fields the unit builds, matches, reads or writes. The type name is the
-          last component of its path. *)
+      (** [(type, constructor or field name)] of the constructors and fields the
+          unit builds, matches, reads or writes, the type given by its path
+          through module aliases ([Mylib__Helper.t], not [Mylib.Helper.t]);
+          [("exn", name)] for a rebound exception. *)
   values : string list;  (** The last component of every value path used. *)
   types : string list;
       (** The last component of every type path written in the unit or owning a
@@ -24,4 +27,8 @@ type t = {
 }
 
 val read : string -> t
-(** [read cmt] walks an implementation's [.cmt]. *)
+(** [read file] walks an implementation's [.cmt] or an interface's [.cmti]. *)
+
+val union : t -> t -> t
+(** [union ml mli]: the facts of a unit's implementation and of its interface;
+    the interface's fingerprint lines are prefixed [mli:]. *)

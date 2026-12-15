@@ -13,6 +13,9 @@ type t = {
   includes : string list;  (** [-I] directories, in order. *)
   hidden : string list;  (** [-H] directories, in order. *)
   opens : string list;  (** [-open] modules, in order. *)
+  nocwd : bool;
+      (** The command has [-nocwd]; without it, the compiler searches the
+          current directory first. *)
   flags : string list;
       (** The other flags, kept as given: they can change typing
           ([-strict-sequence], [-principal], [-rectypes], ...). *)
@@ -22,7 +25,8 @@ exception Error of string
 
 val parse : string list -> t
 (** [parse argv] reads a compile command such as
-    [ocamlc.opt -c -I dir -open M -o lib/m.cmo -impl lib/m.ml]. Output, warning,
-    debugging and annotation flags are dropped. Raises [Error] for [-pp] and
-    [-ppx] (use the preprocessed [.pp.ml] that dune writes), for an interface
-    source, and unless there is exactly one implementation source. *)
+    [ocamlc.opt -c -I dir -open M -o lib/m.cmo -impl lib/m.ml], expanding
+    [-args] and [-args0] files. Output, warning, debugging, dump and annotation
+    flags are dropped. Raises [Error] for [-pp] and [-ppx] (use the preprocessed
+    [.pp.ml] that dune writes), for an interface source, and unless there is
+    exactly one implementation source. *)

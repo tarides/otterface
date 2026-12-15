@@ -2,5 +2,7 @@
 
 val print : used:(string * string) list -> Mock.t list -> string
 (** [print ~used mocks]: one [module X : sig ... end] per mock, in the given
-    order. Variant constructors and record fields not in [used] (see
-    {!Walk.used}) carry [[@otterface.unused]]. *)
+    order. Variant constructors and record fields that no entry of [used] (see
+    {!Walk.used}) can be are marked [[@otterface.unused]]: an entry whose path
+    names a mock's type is matched by that path, any other by the type's last
+    name. *)

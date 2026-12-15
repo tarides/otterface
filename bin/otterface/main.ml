@@ -7,6 +7,10 @@ let run verbose mock_stdlib output command =
   Ocamlc.check_version ~tool:"otterface"
     { Ocamlc.exe = cmd.exe; includes = []; opens = []; nostdlib = false };
   let work = Filename.temp_dir "otterface" "" in
+  (* An interrupt is an exception, so that the work directory is removed as on
+     any other exit. *)
+  Sys.catch_break true;
+  Sys.set_signal Sys.sigterm (Sys.Signal_handle (fun _ -> raise Sys.Break));
   Fun.protect
     ~finally:(fun () ->
       if Sys.getenv_opt "OTTERFACE_DEBUG" = None then Mockdir.remove_tree work
@@ -33,6 +37,9 @@ let main verbose mock_stdlib output command =
   in
   match run verbose mock_stdlib output command with
   | () -> 0
+  | exception Sys.Break ->
+      prerr_endline "otterface: interrupted";
+      130
   | exception Command.Error msg -> fail msg
   | exception Check.Error msg -> fail msg
   | exception Source.Error msg -> fail msg
@@ -80,7 +87,8 @@ let cmd =
             "The command that compiles the unit, after $(b,--): the compiler, \
              its flags and one implementation source, e.g. as printed by \
              $(b,dune rules). The command must succeed. It is run from the \
-             current directory.")
+             current directory, which stays on its load path unless it has \
+             $(b,-nocwd).")
   in
   Cmd.make
     (Cmd.info "otterface"
@@ -92,15 +100,16 @@ let cmd =
              "Otterface infers what a unit uses from other modules: a cut-down \
               signature per dependency, written as a $(b,.mlo) file. It mocks \
               the interfaces the unit imports, then shrinks the mocks for as \
-              long as the unit type-checks against them alone with every name \
+              long as the unit compiles against them alone, with every name \
               resolving to the same item at the same type as against the real \
-              ones.";
+              ones, and each real interface still matches its mock.";
          ]
        ~exits:
          Cmd.Exit.
            [
              info ok ~doc:"on success.";
              info 1 ~doc:"on an error, reported on standard error.";
+             info 130 ~doc:"when interrupted (SIGINT or SIGTERM).";
              info cli_error ~doc:"on a command-line error.";
              info internal_error ~doc:"on an unexpected internal error (a bug).";
            ])

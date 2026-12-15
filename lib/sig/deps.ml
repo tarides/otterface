@@ -18,19 +18,31 @@ let module_map entries =
       SMap.add name node acc)
     SMap.empty entries
 
-let direct_deps module_map ~opens ~is_mock (s : Source.t) =
+(* After the initial [open Stdlib] (and the [-open]s), the sources are bound
+   again: the compiler adds the units of every directory but the standard
+   library's after opening Stdlib, so a source named [Option] shadows
+   [Stdlib.Option] (Typemod.initial_env). *)
+let direct_deps module_map ~sources ~opens ~is_mock (s : Source.t) =
   Depend.free_structure_names := SSet.empty;
   let bound =
     if Ocamlc.nopervasives s.name then module_map
     else
-      List.fold_left
-        (fun bound m -> Depend.open_module bound (Longident.Lident m))
-        module_map
-        ("Stdlib" :: List.filter (fun m -> m <> s.name) opens)
+      let opened =
+        List.fold_left
+          (fun bound m -> Depend.open_module bound (Longident.Lident m))
+          module_map
+          ("Stdlib" :: List.filter (fun m -> m <> s.name) opens)
+      in
+      SMap.fold
+        (fun n node bound ->
+          if List.mem n sources then SMap.add n node bound else bound)
+        module_map opened
   in
   Depend.add_signature bound s.signature;
   SSet.elements !Depend.free_structure_names
   |> List.filter (fun n -> n <> s.name && is_mock n)
+
+let names sources = List.map (fun (s : Source.t) -> s.name) sources
 
 let deps ~opens ~maps ~is_mock sources =
   with_no_alias_deps (fun () ->
@@ -39,22 +51,20 @@ let deps ~opens ~maps ~is_mock sources =
           (maps @ List.map (fun (s : Source.t) -> (s.name, s.signature)) sources)
       in
       List.map
-        (fun (s : Source.t) -> (s.name, direct_deps map ~opens ~is_mock s))
+        (fun (s : Source.t) ->
+          (s.name, direct_deps map ~sources:(names sources) ~opens ~is_mock s))
         sources)
 
 let externals ?(opens = []) ~maps sources =
-  let names = List.map (fun (s : Source.t) -> s.name) sources in
+  let names = names sources in
   deps ~opens ~maps ~is_mock:(fun n -> not (List.mem n names)) sources
   |> List.concat_map snd |> List.sort_uniq compare
 
 let graph ?(opens = []) ~maps sources =
-  let names = List.map (fun (s : Source.t) -> s.name) sources in
+  let names = names sources in
   deps ~opens ~maps ~is_mock:(fun n -> List.mem n names) sources
 
-let order ?(opens = []) ~maps sources =
-  let names = List.map (fun (s : Source.t) -> s.name) sources in
-  let is_mock n = List.mem n names in
-  let deps = deps ~opens ~maps ~is_mock sources in
+let sort graph =
   let state = Hashtbl.create 16 in
   let sorted = ref [] in
   let rec visit stack name =
@@ -68,9 +78,11 @@ let order ?(opens = []) ~maps sources =
         raise (Cycle (List.rev (name :: upto stack)))
     | None ->
         Hashtbl.replace state name `Visiting;
-        List.iter (visit (name :: stack)) (List.assoc name deps);
+        List.iter (visit (name :: stack)) (List.assoc name graph);
         Hashtbl.replace state name `Done;
         sorted := name :: !sorted
   in
-  List.iter (visit []) names;
+  List.iter (fun (name, _) -> visit [] name) graph;
   List.rev !sorted
+
+let order ?opens ~maps sources = sort (graph ?opens ~maps sources)

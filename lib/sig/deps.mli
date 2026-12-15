@@ -1,4 +1,5 @@
-(** The order in which mocks must be compiled. *)
+(** Dependencies among mocks: compilation order, the dependency graph, and the
+    units they need from outside. *)
 
 exception Cycle of string list
 
@@ -34,3 +35,7 @@ val graph :
   (string * string list) list
 (** [graph ~maps sources]: each source with the sources it depends on, found as
     in {!order}. *)
+
+val sort : (string * string list) list -> string list
+(** [sort graph] lists the nodes of [graph] so that each comes after those it
+    depends on, in the order of [graph] otherwise. Raises [Cycle]. *)

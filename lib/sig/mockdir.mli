@@ -24,17 +24,19 @@ type t
 exception Failed of string * string
 (** [Failed (module, message)]: the mock of [module] does not compile. *)
 
-val create : Ocamlc.t -> dir:string -> t
-(** A mock directory, created if needed. *)
+val create : Ocamlc.t -> place:(string -> string) -> t
+(** A mock directory, or several: [place name] is the directory (created when
+    needed) that holds the mock of [name]. *)
 
-val dir : t -> string
+val cmi : t -> string -> string
+(** [cmi t name]: the compiled mock of [name]. *)
 
 val compile :
   ?quiet:bool -> t -> (string * string * string list) list -> string list
-(** [compile t mocks] makes [dir t] hold exactly the compiled [mocks], given as
-    [(module name, .mli text, the mocks it depends on)] in dependency order. A
-    module is recompiled when its text changed since it was last compiled, or
-    when a module it depends on (now or then) was recompiled or removed; the
-    files of modules no longer in [mocks] are removed. Returns the modules
-    recompiled. Raises [Failed]; the failed module is then recompiled next time.
-*)
+(** [compile t mocks] makes the directories hold exactly the compiled [mocks],
+    given as [(module name, .mli text, the mocks it depends on)] in dependency
+    order. A module is recompiled when its text changed since it was last
+    compiled, or when a module it depends on (now or then) was recompiled or
+    removed; the files of modules no longer in [mocks] are removed. Returns the
+    modules recompiled. Raises [Failed]; the failed module is then recompiled
+    next time. *)

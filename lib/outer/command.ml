@@ -7,6 +7,7 @@ type t = {
   includes : string list;
   hidden : string list;
   opens : string list;
+  nocwd : bool;
   flags : string list;
 }
 
@@ -27,7 +28,6 @@ let dropped =
     "-opaque";
     "-keep-locs";
     "-no-keep-locs";
-    "-nocwd";
     "-absname";
     "-no-absname";
     "-verbose";
@@ -35,6 +35,18 @@ let dropped =
     "-dtypes";
     "-dtimings";
     "-dprofile";
+    (* Dumps: every check would print them. *)
+    "-dsource";
+    "-dparsetree";
+    "-dtypedtree";
+    "-dshape";
+    "-drawlambda";
+    "-dlambda";
+    "-dinstr";
+    "-dno-unique-ids";
+    "-dunique-ids";
+    "-dlocations";
+    "-dno-locations";
   ]
 
 let dropped_with_arg =
@@ -95,9 +107,16 @@ let parse = function
   | exe :: args ->
       let sources = ref [] and output = ref None in
       let includes = ref [] and hidden = ref [] and opens = ref [] in
-      let flags = ref [] in
+      let flags = ref [] and nocwd = ref false in
       let rec go = function
         | [] -> ()
+        | "-args" :: file :: rest ->
+            go (Array.to_list (Arg.read_arg file) @ rest)
+        | "-args0" :: file :: rest ->
+            go (Array.to_list (Arg.read_arg0 file) @ rest)
+        | "-nocwd" :: rest ->
+            nocwd := true;
+            go rest
         | ("-pp" | "-ppx") :: _ ->
             error
               "the command runs a preprocessor (-pp or -ppx); give otterface \
@@ -161,5 +180,6 @@ let parse = function
         includes = List.rev !includes;
         hidden = List.rev !hidden;
         opens = List.rev !opens;
+        nocwd = !nocwd;
         flags = List.rev !flags;
       }
