@@ -108,5 +108,5 @@ quotes (from `stdlib-stubs.t` and `@selftest`).
   never silently add `+str` and the like.
 - Cram tests list every `.cmi` of `ocamlc -where`; their expected output
   depends on the OCaml version.
-- `local/` (research papers dossier, images) and `CLAUDE.local.md` are
-  gitignored.
+- `local/` (research papers dossier, images), `CLAUDE.local.md` and
+  `backlog.md` are gitignored: at hand-off, commit `changelog.md` only.
