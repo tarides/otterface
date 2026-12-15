@@ -1,0 +1,3 @@
+# Cram tests (run.t) are shell session transcripts; GitHub's language
+# statistics would count them as Raku or Perl test files.
+*.t linguist-detectable=false
