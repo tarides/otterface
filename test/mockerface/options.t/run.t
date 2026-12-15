@@ -59,3 +59,18 @@ their short names.
   Error: Unbound module Helper
   $ mockerface --open Mylib --stubs wrapped_src/mylib__User.mli wrapped_src/mylib__Helper.mli wrapped_src/mylib.mli -o with_open && echo ok
   ok
+
+Mocks are compiled without the current directory on the load path (the
+compiler would search it first): a real bar.cmi here does not stand in for
+the mock of Bar.
+
+  $ mkdir cwd && cd cwd
+  $ printf 'type t = string\n' > bar.mli && ocamlc -c bar.mli
+  $ cat > deps.mlo <<'EOF'
+  > module Bar : sig type t = int end
+  > module Baz : sig val v : Bar.t end
+  > EOF
+  $ printf 'let n = Baz.v + 1\n' > user.ml
+  $ mockerface deps.mlo -o mocks
+  $ ocamlc -c -nocwd -I mocks user.ml && echo sound
+  sound

@@ -19,7 +19,7 @@ let nopervasives name = name = "Stdlib" || name = "CamlinternalFormatBasics"
 
 let compile t ~dir ~name file =
   let args =
-    [ "-c"; "-no-alias-deps"; "-w"; "-a"; "-I"; dir ]
+    [ "-c"; "-nocwd"; "-no-alias-deps"; "-w"; "-a"; "-I"; dir ]
     @ List.concat_map (fun d -> [ "-I"; d ]) t.includes
     @ (if nopervasives name then [ "-nopervasives" ]
        else

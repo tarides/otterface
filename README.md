@@ -26,12 +26,16 @@ outerface is checked:
 
 ```sh
 mockerface foo.mlo -o mocks
-ocamlc -c -I mocks foo.ml   # compiles = the outerface is sound
+ocamlc -c -nocwd -I mocks foo.ml   # compiles = the outerface is sound
 ```
+
+(`-nocwd`: the compiler searches the current directory first, where the
+real `.cmi` files may be.)
 
 Options and behaviour worth knowing:
 
-- `-I DIR` makes other libraries visible to the mocks; `--open MODULE` opens
+- `-I DIR` makes other libraries visible to the mocks (the current
+  directory is not: mocks are compiled with `-nocwd`); `--open MODULE` opens
   a module in every mock, as `ocamlc -open` does (e.g. the alias module of a
   dune wrapped library, for `.mli` files that name their siblings
   `Helper` rather than `Mylib__Helper`).
