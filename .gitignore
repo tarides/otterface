@@ -1,0 +1,8 @@
+# Build artefacts
+_build/
+_opam/
+*.install
+
+# Local, not shared: personal Claude Code notes and the local/ workspace
+CLAUDE.local.md
+/local/
