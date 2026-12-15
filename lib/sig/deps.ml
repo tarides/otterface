@@ -32,20 +32,29 @@ let direct_deps module_map ~opens ~is_mock (s : Source.t) =
   SSet.elements !Depend.free_structure_names
   |> List.filter (fun n -> n <> s.name && is_mock n)
 
+let deps ~opens ~maps ~is_mock sources =
+  with_no_alias_deps (fun () ->
+      let map =
+        module_map
+          (maps @ List.map (fun (s : Source.t) -> (s.name, s.signature)) sources)
+      in
+      List.map
+        (fun (s : Source.t) -> (s.name, direct_deps map ~opens ~is_mock s))
+        sources)
+
+let externals ?(opens = []) ~maps sources =
+  let names = List.map (fun (s : Source.t) -> s.name) sources in
+  deps ~opens ~maps ~is_mock:(fun n -> not (List.mem n names)) sources
+  |> List.concat_map snd |> List.sort_uniq compare
+
+let graph ?(opens = []) ~maps sources =
+  let names = List.map (fun (s : Source.t) -> s.name) sources in
+  deps ~opens ~maps ~is_mock:(fun n -> List.mem n names) sources
+
 let order ?(opens = []) ~maps sources =
   let names = List.map (fun (s : Source.t) -> s.name) sources in
   let is_mock n = List.mem n names in
-  let deps =
-    with_no_alias_deps (fun () ->
-        let map =
-          module_map
-            (maps
-            @ List.map (fun (s : Source.t) -> (s.name, s.signature)) sources)
-        in
-        List.map
-          (fun (s : Source.t) -> (s.name, direct_deps map ~opens ~is_mock s))
-          sources)
-  in
+  let deps = deps ~opens ~maps ~is_mock sources in
   let state = Hashtbl.create 16 in
   let sorted = ref [] in
   let rec visit stack name =

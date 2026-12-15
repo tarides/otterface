@@ -18,3 +18,19 @@ val order :
     [Stdlib]). Module aliases alone are not dependencies: mocks are compiled
     with [-no-alias-deps]. Raises [Cycle] with the modules of a dependency
     cycle. *)
+
+val externals :
+  ?opens:string list ->
+  maps:(string * Parsetree.signature) list ->
+  Source.t list ->
+  string list
+(** [externals ~maps sources]: the compilation units that [sources] depend on,
+    found as in {!order}, that are not among [sources]; sorted. *)
+
+val graph :
+  ?opens:string list ->
+  maps:(string * Parsetree.signature) list ->
+  Source.t list ->
+  (string * string list) list
+(** [graph ~maps sources]: each source with the sources it depends on, found as
+    in {!order}. *)

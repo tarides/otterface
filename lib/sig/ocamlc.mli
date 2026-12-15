@@ -6,21 +6,33 @@ type t = {
   opens : string list;
       (** Modules opened in every unit ([-open]), in order; not in [Stdlib] and
           [CamlinternalFormatBasics], nor in the opened module itself. *)
+  nostdlib : bool;
+      (** Compile with [-nostdlib]: the standard library directory is not on the
+          load path. *)
 }
 
 exception Error of string
 
-val check_version : t -> unit
-(** Fails with [Error] unless [exe -version] is the version mockerface was built
+val check_version : tool:string -> t -> unit
+(** Fails with [Error] unless [exe -version] is the version [tool] was built
     with: a [.cmi] read or written by another version would not load. *)
 
 val nopervasives : string -> bool
 (** The units compiled without the initial [open Stdlib], as in the real
     standard library: [Stdlib] and [CamlinternalFormatBasics]. *)
 
-val compile : t -> dir:string -> name:string -> string -> unit
+val run : ?quiet:bool -> string -> string list -> int
+(** [run exe args] runs [exe] and returns its exit status. With [~quiet:true]
+    its output is discarded. *)
+
+val capture : string -> string list -> int * string
+(** [capture exe args] runs [exe] and returns its exit status and its output
+    (standard output and error, interleaved). *)
+
+val compile : ?quiet:bool -> t -> dir:string -> name:string -> string -> unit
 (** [compile t ~dir ~name file] compiles [file], the [.mli] or [.ml] of unit
-    [name], with [-I dir] first on the load path and the current directory
-    off it ([-nocwd], which the compiler would otherwise search first, before
-    [dir]), [-no-alias-deps], the [-open] flags, and all warnings off. The compiler's own messages go to stderr; a
-    failure raises [Error]. *)
+    [name], with [-I dir] first on the load path and the current directory off
+    it ([-nocwd], which the compiler would otherwise search first, before
+    [dir]), [-no-alias-deps], the [-open] flags, and all warnings off. The
+    compiler's own messages go to stderr, unless [~quiet:true]; a failure raises
+    [Error]. *)

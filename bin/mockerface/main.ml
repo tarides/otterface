@@ -1,32 +1,5 @@
 open Otterface_sig
-
-let write file text =
-  Out_channel.with_open_bin file (fun oc -> output_string oc text)
-
-let rec mkdir_p dir =
-  if not (Sys.file_exists dir) then begin
-    mkdir_p (Filename.dirname dir);
-    Sys.mkdir dir 0o755
-  end
-
-let init_load_path dirs =
-  Clflags.include_dirs := List.rev dirs;
-  Compmisc.init_path ~auto_include:Load_path.no_auto_include ()
-
-(* The real modules opened in every mock ([Stdlib], and the [-open] ones), as
-   alias maps for dependency ordering, unless they are mocked themselves. *)
-let real_maps opens sources =
-  List.concat_map
-    (fun name ->
-      if List.exists (fun (s : Source.t) -> s.name = name) sources then []
-      else
-        match Load_path.find (Source.file_name name ^ ".cmi") with
-        | file ->
-            List.map
-              (fun (s : Source.t) -> (s.name, s.signature))
-              (Source.load file)
-        | exception Not_found -> [])
-    ("Stdlib" :: opens)
+open Mockdir
 
 (* The files of the previous run in [out], listed in [manifest], are removed
    first, so that a mock left over from an earlier input does not make a unit
@@ -71,8 +44,8 @@ let warn (v : Mockerface.Stubs.raising) ~unit =
     | None -> unit ^ " is initialised")
 
 let run stubs includes opens exe out inputs =
-  let ocamlc = { Ocamlc.exe; includes; opens } in
-  Ocamlc.check_version ocamlc;
+  let ocamlc = { Ocamlc.exe; includes; opens; nostdlib = false } in
+  Ocamlc.check_version ~tool:"mockerface" ocamlc;
   mkdir_p out;
   init_load_path includes;
   let sources = List.concat_map Source.load inputs in

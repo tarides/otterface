@@ -99,8 +99,9 @@ mkdir src
 cp "$root"/lib/sig/*.ml "$root"/lib/sig/*.mli "$root"/lib/mock/*.ml \
   "$root"/lib/mock/*.mli "$root"/bin/mockerface/main.ml src/
 # The alias modules dune generates for the two wrapped libraries.
-printf 'module Deps = Deps\nmodule Ocamlc = Ocamlc\nmodule Printer = Printer\nmodule Source = Source\n' \
-  > src/otterface_sig.ml
+for m in Deps Mockdir Ocamlc Printer Source; do
+  echo "module $m = $m"
+done > src/otterface_sig.ml
 printf 'module Dummy = Dummy\nmodule Stubs = Stubs\n' > src/mockerface.ml
 cd src
 order=$(ocamldep -sort -I . *.mli *.ml)

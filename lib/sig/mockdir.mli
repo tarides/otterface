@@ -1,0 +1,40 @@
+(** Directories of compiled mocks, and the helpers both tools share. *)
+
+val write : string -> string -> unit
+(** [write file text] replaces the contents of [file]. *)
+
+val mkdir_p : string -> unit
+val remove_tree : string -> unit
+
+val init_load_path : string list -> unit
+(** [init_load_path dirs] sets the compiler's load path to [dirs] (first
+    searched first) and the standard library, without the [+str]-style automatic
+    additions. *)
+
+val real_maps :
+  string list -> Source.t list -> (string * Parsetree.signature) list
+(** [real_maps opens sources]: the real [Stdlib] and [opens] modules, as alias
+    maps for {!Deps}, unless they are among [sources]. Needs the load path. *)
+
+val text : Source.t -> string
+(** The [.mli] text of a source. *)
+
+type t
+
+exception Failed of string * string
+(** [Failed (module, message)]: the mock of [module] does not compile. *)
+
+val create : Ocamlc.t -> dir:string -> t
+(** A mock directory, created if needed. *)
+
+val dir : t -> string
+
+val compile :
+  ?quiet:bool -> t -> (string * string * string list) list -> string list
+(** [compile t mocks] makes [dir t] hold exactly the compiled [mocks], given as
+    [(module name, .mli text, the mocks it depends on)] in dependency order. A
+    module is recompiled when its text changed since it was last compiled, or
+    when a module it depends on (now or then) was recompiled or removed; the
+    files of modules no longer in [mocks] are removed. Returns the modules
+    recompiled. Raises [Failed]; the failed module is then recompiled next time.
+*)
