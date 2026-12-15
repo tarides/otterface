@@ -1,0 +1,5 @@
+(executable
+ (name main)
+ (public_name otterface)
+ (package otterface)
+ (libraries otterface_outer otterface_sig compiler-libs.common cmdliner unix))

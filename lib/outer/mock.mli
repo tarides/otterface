@@ -1,0 +1,64 @@
+(** A mock under pruning: the signature printed from a real [.cmi], with the
+    real signature at hand for what printing loses (variance). *)
+
+type t = {
+  name : string;  (** The compilation unit, e.g. [Stdlib__List]. *)
+  cmi : string;  (** The real [.cmi]. *)
+  real : Types.signature;
+  signature : Parsetree.signature;
+}
+
+val load : string -> t
+(** [load cmi] reads a real [.cmi]; the load path must be initialised. Raises as
+    {!Otterface_sig.Source.load}. *)
+
+val source : t -> Otterface_sig.Source.t
+
+val abstract :
+  t -> string list -> Parsetree.type_declaration -> Parsetree.type_declaration
+(** [abstract m path decl] makes [decl], found in [m] under the submodules
+    [path], abstract: no definition, no manifest, public, with the variance and
+    injectivity of the real declaration (printing a concrete type loses them).
+*)
+
+val strip_variance :
+  variance:bool ->
+  injectivity:bool ->
+  Parsetree.type_declaration ->
+  Parsetree.type_declaration
+(** Removes the variance ([+], [-]) and injectivity ([!]) annotations of the
+    parameters, as asked. *)
+
+val outline : t -> t
+(** Types made abstract, values, exceptions and extensions dropped, in every
+    submodule: the start for a unit that the mocks mention but the unit does not
+    import, whose definitions typing never looked at. *)
+
+val seed :
+  values:string list -> exceptions:string list -> types:string list -> t -> t
+(** Drops, in every submodule, the values, exceptions and types whose name is
+    not in [values], [exceptions] and [types]. *)
+
+val type_names : t -> string list
+(** The last component of every type constructor its signature mentions. *)
+
+val map_signature :
+  (string list -> Parsetree.signature -> Parsetree.signature) ->
+  Parsetree.signature ->
+  Parsetree.signature
+(** [map_signature f sg] applies [f path] bottom-up to [sg] and to every
+    submodule signature reachable in a covariant position (a submodule, a
+    functor's result), where [path] names the submodules from [sg]. *)
+
+val submodule_names : Parsetree.signature -> string list
+(** The submodules of a signature that {!map_signature} descends into. *)
+
+val get : string list -> Parsetree.signature -> Parsetree.signature
+(** [get path sg]: the signature of submodule [path]. Raises [Not_found]. *)
+
+val set :
+  string list ->
+  Parsetree.signature ->
+  Parsetree.signature ->
+  Parsetree.signature
+(** [set path sub sg] replaces the signature of submodule [path]. *)
