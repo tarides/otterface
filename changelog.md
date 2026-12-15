@@ -2,6 +2,42 @@
 
 Completed work, most recent first.
 
+## 2026-12-15: otterface MVP
+
+`otterface -- COMPILE-COMMAND` infers a unit's outerface: it mocks every
+interface the unit imports (seeded with what the unit names; the units only
+the mocks mention, outlined), shrinks the mocks by HDD* while the unit
+compiles against them alone with an unchanged `.cmt` fingerprint and each
+real interface still matches its mock, and prints the `.mlo` under unit
+names with `[@otterface.unused]` markers. `--mock-stdlib` mocks Stdlib too.
+Shared groundwork went into `lib/sig` (`Mockdir`, `Deps.graph`,
+`Deps.externals`). `@selftest` runs otterface on three of its own units,
+`@selftest-full` on all 16 (about half an hour).
+
+Faults found on real units, each fixed with a test:
+
+- a removed `Stdlib__X` mock fell back to the real interface: checks now run
+  with `-nostdlib`;
+- a removed declaration let `Types.signature_item` refer to the predefined
+  `extension_constructor`: each real interface is now matched against its
+  mock on every check;
+- seeding broke `Hashtbl.Make(T)` inside `Ident`: a failing mock is now
+  taken whole, alone;
+- after a mock failed to compile, the mocks after it kept `.cmi` files
+  compiled against an older version of what was recompiled before it;
+- the `.mlo` of a unit using `lazy` type-checked but did not compile, as
+  translation needs `CamlinternalLazy.force_lazy_block`: checks now go up to
+  translation;
+- a unit using compiler-libs' `Misc`, which shadows `Stdlib` with a
+  submodule, failed even against unpruned mocks: the mock spells
+  `Stdlib__Digest.t` what the real interface spells `Digest.t`;
+- mockerface compiled mocks with the current directory first on the load
+  path, so a real `.cmi` there shadowed a mock: it now uses `-nocwd`.
+
+The design document's corrections (mock layout, unit names, functor
+parameters and module types left whole, Stdlib isolation, matching on every
+check, checking up to translation) await review there as suggestions.
+
 ## 2026-12-15: Ready for publication as tarides/otterface
 
 ISC licence, copyright Tarides; opam metadata pointing to

@@ -6,9 +6,9 @@ otterface. Machine- or person-specific notes go in `CLAUDE.local.md`
 
 ## What this is
 
-Otterface will infer the *outerface* of an OCaml compilation unit (a minimal
-`.mlo` signature of what it uses from other modules). Only **mockerface**
-exists so far: it turns signatures (`.mlo` / `.mli` / `.cmi`) into mock
+Two tools. **otterface** infers the *outerface* of an OCaml compilation unit
+(a minimized `.mlo` signature of what it uses from other modules).
+**mockerface** turns signatures (`.mlo` / `.mli` / `.cmi`) into mock
 modules, either type-check-only (`.mli` + `.cmi`) or, with `--stubs`, failing
 stubs (`.ml` + `.cmo`). README.md states the user-facing behaviour and
 promises.
@@ -50,8 +50,10 @@ opam exec -- dune build
 opam exec -- dune runtest                              # all cram tests
 opam exec -- dune runtest test/mockerface/stubs.t     # one cram test
 opam exec -- dune promote                              # accept new cram output
-opam exec -- dune build @selftest                      # ~15 s, not in runtest
+opam exec -- dune build @selftest                      # minutes, not in runtest
+opam exec -- dune build @selftest-full                 # ~30 min: every unit
 opam exec -- dune exec -- mockerface --help
+opam exec -- dune exec -- otterface --help
 ```
 
 Formatting uses ocamlformat 0.30.0 (`.ocamlformat`), which is not a
@@ -60,7 +62,11 @@ dependency. Run `dune fmt` from a switch that has it, e.g.
 
 `@selftest` runs `test/self/run.sh`: mockerface on its own interfaces and on
 its dependencies (compiler-libs.common, cmdliner, unix), then type-checks its
-own sources against those mocks and links against the stubs.
+own sources against those mocks and links against the stubs; then otterface
+on three units of `lib/sig` (`@selftest-full`: every unit of `lib/` and
+`bin/`), compiled as dune does, each `.mlo` checked by compiling the unit
+against mockerface's mocks of it alone. Run `@selftest-full` after changing
+pruning, checks or `Mockdir`.
 
 If `_build` looks inconsistent (a target that dune will not rebuild), run
 `opam exec -- dune clean`: dune trusts its own record of `_build`.
@@ -129,6 +135,59 @@ value no stub can build; fails at the first call to a stub) is stated in
 README.md, `lib/mock/stubs.mli` and the `--stubs` help. Keep them in sync,
 along with the counts of values with no dummy that README quotes (from
 `stdlib-stubs.t` and `@selftest`).
+
+## otterface (lib/outer, bin/otterface)
+
+Pipeline (`bin/otterface/main.ml`):
+
+1. `Command.parse` reads the compile command after `--` (unit name from
+   `-o`, the `.mli` next to the source, `-I`/`-H`/`-open`; output and warning
+   flags dropped; `-pp`/`-ppx` refused).
+2. `Check.create` compiles the unit as given with `-bin-annot -stop-after
+   lambda` into a scratch directory; `Walk.read` on its `.cmt` is the
+   reference: a fingerprint of every resolved path (with its type), every
+   constructor and field used, and the inferred signature.
+3. `Prune.start`: one `Mock.t` per imported interface (printed from the real
+   `.cmi`, real `Types.signature` kept for variance and the contract),
+   seeded (values/exceptions the unit names, types reachable from what is
+   kept), plus the units these mention, outlined (types abstract). A mock
+   that then fails is taken whole, one at a time.
+4. `Prune.run`: HDD* over the signature tree with `Ddmin`, each candidate
+   judged by `Check.check`.
+5. `Check.contract`, then `Mlo.print` with `[@otterface.unused]` markers.
+
+A check (`Check.check`, memoized on the mock texts): `Mockdir.compile`
+recompiles the changed mocks and their dependents (old and new); each
+recompiled mock must be matched by its real interface (`Includemod`); the
+unit is compiled against the mocks alone and its fingerprint compared.
+
+Rules, each from a real failure:
+
+- the check runs with `-nostdlib` plus a directory holding only the real
+  `stdlib.cmi` and `camlinternalFormatBasics.cmi`: with the standard library
+  directory on the load path, a removed `Stdlib__X` mock is silently replaced
+  by the real one;
+- every check matches the real interfaces against the recompiled mocks:
+  removing `Types.extension_constructor` left `Types.signature_item`
+  referring to the *predefined* `extension_constructor`, which compiles;
+- pruning enters submodules and functor results only. Functor parameters
+  are contravariant and module type definitions invariant: shrinking them
+  makes the real interface stop matching;
+- a variance or injectivity annotation can only be dropped from an abstract
+  type; abstracting adds the real declaration's (from `Types`), since
+  `Printer` prints variance only on abstract types;
+- compiler commands run with `-nocwd`: the compiler searches the current
+  directory first, before any `-I`;
+- the unit is checked up to translation (`-stop-after lambda`), and
+  `Camlinternal*` units are never seeded: compiling `Lazy.force` needs
+  `CamlinternalLazy.force_lazy_block`, which typing alone never asks for;
+- the fingerprint prints types on one line and reads `Stdlib__X` as `X`
+  (`Walk.normalize`): the mock of compiler-libs' `Misc`, which shadows
+  `Stdlib` with a submodule, must spell `Stdlib__Digest.t` what the real
+  interface spells `Digest.t`.
+
+`OTTERFACE_DEBUG=1` prints every check's mocks and why it failed, and keeps
+the scratch directory.
 
 ## Gotchas
 

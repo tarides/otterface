@@ -3,8 +3,66 @@
 Otterface infers the *outerface* of an OCaml compilation unit: a cut-down
 signature of everything the unit uses from other modules, written to a `.mlo`
 file. It is the counterpart of `ocamlc -i`, which infers what a unit
-provides. This repository will hold two tools sharing one library; only
-**mockerface** exists so far.
+provides. This repository holds two tools sharing one library:
+**otterface**, which infers outerfaces, and **mockerface**, which turns
+signatures into mock modules.
+
+## otterface
+
+```sh
+otterface [-o FILE] [-v] [--mock-stdlib] -- COMPILE-COMMAND...
+```
+
+Give it the command that compiles the unit, after `--`, as dune runs it
+(`dune rules` prints it) or as you would type it:
+
+```sh
+otterface -o foo.mlo -- ocamlc -c -I lib foo.ml
+mockerface foo.mlo -o mocks
+ocamlc -c -nocwd -I mocks foo.ml   # compiles = the outerface is sound
+```
+
+The `.mlo` holds one `module X : sig ... end` per compilation unit the unit
+depends on, under the unit's real name (`Stdlib__List`, `Mylib__Helper`), so
+that the mocks mockerface makes from it stand in for the real interfaces.
+
+How it works: otterface compiles the unit as given (its `.mli` first, if
+there is one next to the source) and records, from the typed tree, what
+every name resolves to. It mocks each interface the unit imports, then
+shrinks the mocks, by hierarchical delta debugging, for as long as two
+things hold: the unit compiles against the mocks alone with every name
+resolving to the same item at the same type, and each real interface still
+matches its mock. What the `.mlo` promises:
+
+- **sound**: the unit compiles against it, with the same meaning;
+- **faithful**: the real interfaces satisfy it. Otterface only deletes and
+  abstracts; it never invents a type. Functor parameters and module type
+  definitions are left whole, since shrinking them would demand more;
+- **1-minimal** for its operations: removing any one module or item, making
+  any one type or module type abstract, dropping any one manifest or
+  variance annotation breaks soundness. A minimum may not exist: OCaml
+  signatures cannot say "x and f agree on some type" without naming it.
+
+Variants and records are kept whole or made abstract, never cut down: the
+real definition would no longer match. Constructors and fields the unit
+never builds, matches, reads or writes are marked `[@otterface.unused]`.
+
+Options and limits:
+
+- `-v` reports progress and the number of checks. Each check compiles the
+  mocks that changed and the unit, in about 0.1 s for a unit using
+  compiler-libs, which takes a few thousand checks: the 16 units of this
+  repository take from 2 s to 4 minutes each.
+- By default `Stdlib` and `CamlinternalFormatBasics` stay real and the
+  `Stdlib__X` modules the unit imports are mocked. `--mock-stdlib` mocks
+  them too; check the result with `ocamlc -nostdlib -nocwd -I mocks`.
+- The command must not run a preprocessor (`-pp`, `-ppx`): give the command
+  that compiles dune's preprocessed `foo.pp.ml` instead. Output, warning and
+  debugging flags are dropped; flags that change typing are kept.
+- OCaml 5.5 only: the typed tree otterface reads changes between versions,
+  and the compiler in the command must be the version otterface was built
+  with.
+- Exit status as for mockerface.
 
 ## mockerface
 
@@ -91,23 +149,27 @@ modules.
 ```sh
 opam exec -- dune build
 opam exec -- dune runtest
-opam exec -- dune build @selftest
+opam exec -- dune build @selftest        # a few minutes
+opam exec -- dune build @selftest-full   # about half an hour
 ```
 
-The tests (`test/mockerface/*.t`) include two checks over the whole standard
-library: every Stdlib interface prints to source that recompiles identically,
-and failing stubs for every Stdlib interface compile.
+The tests (`test/mockerface/*.t`, `test/otterface/*.t`) include two checks
+over the whole standard library: every Stdlib interface prints to source
+that recompiles identically, and failing stubs for every Stdlib interface
+compile.
 
-`dune build @selftest` (about 15 s, not part of `runtest`) runs
-`test/self/run.sh`: mockerface on itself and on its dependencies
-(compiler-libs.common, cmdliner, unix: 134 interfaces). Their stubs compile,
-mockerface's own sources type-check against the mocks alone, and it links
-against the stubs.
+`dune build @selftest` (not part of `runtest`) runs `test/self/run.sh`:
+mockerface on itself and on its dependencies (compiler-libs.common,
+cmdliner, unix: 134 interfaces). Their stubs compile, mockerface's own
+sources type-check against the mocks alone, and it links against the stubs.
+Then otterface runs on three of its own units, compiled as dune does, and
+each unit must compile against mockerface's mocks of its outerface alone.
+`dune build @selftest-full` does the same for all 16 units.
 
 The project has a local opam switch (`_opam/`, created with
 `opam switch create . ocaml-base-compiler.5.5.2 --deps-only`) holding only
-the compiler, dune and cmdliner. It has no `ocamlformat`; format with
-`opam exec --switch=default -- dune fmt`.
+the compiler, dune and cmdliner. It has no `ocamlformat`: run `dune fmt`
+from a switch that has ocamlformat 0.30.0.
 
 ## Contributing
 
