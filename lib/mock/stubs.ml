@@ -3,7 +3,8 @@ module Printer = Otterface_sig.Printer
 
 exception Unsupported of string
 
-type t = { text : string; raising : string list }
+type raising = { path : string; ty : string; functor_ : string option }
+type t = { text : string; raising : raising list }
 
 let unsupported fmt = Printf.ksprintf (fun s -> raise (Unsupported s)) fmt
 
@@ -33,6 +34,9 @@ let with_repr env id decl =
         type_private = Asttypes.Public;
       }
   | Type_abstract _, Some m when is_row env m -> decl
+  (* A re-export of another type's private definition must stay private:
+     only a type defined here can reveal its constructors. *)
+  | (Type_variant _ | Type_record _ | Type_open), Some _ -> decl
   | (Type_abstract _ | Type_variant _ | Type_record _ | Type_open), _ ->
       { decl with type_private = Asttypes.Public }
   | Type_external _, _ -> decl
@@ -81,7 +85,7 @@ let rec only_functions env mty =
                   | _ -> false)
               | Sig_type _ | Sig_modtype _ | Sig_class_type _ -> true
               | Sig_typext _ | Sig_class _ -> false
-              | Sig_module (_, Mp_absent, _, _, _) -> false
+              | Sig_module (_, Mp_absent, _, _, _) -> true
               | Sig_module (_, Mp_present, md, _, _) ->
                   only_functions env md.md_type)
             && go (Env.add_signature [ item ] env) rest
@@ -91,7 +95,7 @@ let rec only_functions env mty =
 
 (* Generation *)
 
-type ctx = { mutable raising : string list }
+type ctx = { mutable raising : raising list }
 
 let let_value ?annotation name expr =
   let open Ast_helper in
@@ -108,7 +112,7 @@ let module_name = function
   | Sig_module (id, _, _, _, _) -> Ident.name id
   | _ -> "?"
 
-let rec signature ctx env prefix sg =
+let rec signature ?functor_ ctx env prefix sg =
   let buf = Buffer.create 4096 in
   let env = ref env in
   (* Items whose declaration is also their implementation (types, module
@@ -117,7 +121,8 @@ let rec signature ctx env prefix sg =
   let copied = ref [] and copied_env = ref !env in
   let flush () =
     if !copied <> [] then begin
-      Buffer.add_string buf (Printer.signature !copied_env (List.rev !copied));
+      Buffer.add_string buf
+        (Printer.signature ~path:prefix !copied_env (List.rev !copied));
       copied := []
     end
   in
@@ -150,8 +155,11 @@ let rec signature ctx env prefix sg =
                     name expr
               | None ->
                   ctx.raising <-
-                    Printf.sprintf "%s%s : %s" prefix name
-                      (Printer.type_expr !env vd.val_type)
+                    {
+                      path = prefix ^ name;
+                      ty = Printer.type_expr !env vd.val_type;
+                      functor_;
+                    }
                     :: ctx.raising;
                   let_value name Dummy.assert_false
             in
@@ -163,7 +171,9 @@ let rec signature ctx env prefix sg =
             let target =
               match md.md_type with
               | Mty_alias p -> Path.name p
-              | mty -> Printer.modtype !env mty
+              | _ ->
+                  unsupported "%s%s: absent module without an alias type" prefix
+                    (Ident.name id)
             in
             Printf.bprintf buf "module %s = %s\n" (Ident.name id) target;
             add item;
@@ -199,7 +209,9 @@ let rec signature ctx env prefix sg =
         | Sig_module (id, Mp_present, md, Trec_not, vis) ->
             flush ();
             let name = Ident.name id in
-            let text, mty = module_type ctx !env (prefix ^ name) md.md_type in
+            let text, mty =
+              module_type ?functor_ ctx !env (prefix ^ name) md.md_type
+            in
             Printf.bprintf buf "module %s = %s\n" name text;
             add
               (Sig_module
@@ -213,14 +225,14 @@ let rec signature ctx env prefix sg =
   flush ();
   Buffer.contents buf
 
-and module_type ctx env path mty =
+and module_type ?functor_ ctx env path mty =
   match Mtype.scrape env mty with
   | Mty_signature sg ->
-      let text = signature ctx env (path ^ ".") sg in
+      let text = signature ?functor_ ctx env (path ^ ".") sg in
       ( Printf.sprintf "struct\n%send" text,
         Mty_signature (transform_signature env sg) )
   | Mty_functor (Unit, result) ->
-      let text, _ = module_type ctx env (path ^ "()") result in
+      let text, _ = module_type ~functor_:path ctx env (path ^ "()") result in
       (Printf.sprintf "functor () ->\n%s" text, mty)
   | Mty_functor (Named (id, arg), result) ->
       let name, env' =
@@ -228,7 +240,9 @@ and module_type ctx env path mty =
         | Some id -> (Ident.name id, Env.add_module id Mp_present arg env)
         | None -> ("_", env)
       in
-      let text, _ = module_type ctx env' (path ^ "(" ^ name ^ ")") result in
+      let text, _ =
+        module_type ~functor_:path ctx env' (path ^ "(" ^ name ^ ")") result
+      in
       ( Printf.sprintf "functor (%s : %s) ->\n%s" name (Printer.modtype env arg)
           text,
         mty )

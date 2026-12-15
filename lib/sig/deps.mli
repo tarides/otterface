@@ -3,7 +3,10 @@
 exception Cycle of string list
 
 val order :
-  maps:(string * Parsetree.signature) list -> Source.t list -> string list
+  ?opens:string list ->
+  maps:(string * Parsetree.signature) list ->
+  Source.t list ->
+  string list
 (** [order ~maps sources] lists the names of [sources] so that each comes after
     the mocks it depends on.
 
@@ -11,6 +14,7 @@ val order :
     [(name, signature)] of [maps] (e.g. the real [Stdlib] when it is not
     mocked), is an alias map, so [Seq.t] under the initial [open Stdlib], or
     [Stdlib.List.map], counts as a dependency on [Stdlib__Seq] or
-    [Stdlib__List]. Module aliases alone are not dependencies: mocks are
-    compiled with [-no-alias-deps]. Raises [Cycle] with the modules of a
-    dependency cycle. *)
+    [Stdlib__List]; so are the modules of [opens] ([-open], applied after
+    [Stdlib]). Module aliases alone are not dependencies: mocks are compiled
+    with [-no-alias-deps]. Raises [Cycle] with the modules of a dependency
+    cycle. *)

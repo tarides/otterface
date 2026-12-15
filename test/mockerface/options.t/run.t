@@ -47,3 +47,15 @@ A compiler of another version is refused.
   $ mockerface --ocamlc ./fake foo.mlo -o out
   mockerface: error: ./fake -version printed "4.14.0", but mockerface was built with OCaml 5.5.2
   [1]
+
+--open: the .mli files of a dune wrapped library refer to their siblings by
+their short names.
+
+  $ mkdir wrapped_src
+  $ printf 'type t = int\n' > wrapped_src/mylib__Helper.mli
+  $ printf 'val y : Helper.t\n' > wrapped_src/mylib__User.mli
+  $ printf 'module Helper = Mylib__Helper\nmodule User = Mylib__User\n' > wrapped_src/mylib.mli
+  $ mockerface wrapped_src/mylib__User.mli wrapped_src/mylib__Helper.mli wrapped_src/mylib.mli -o no_open 2>&1 | grep -m1 Error
+  Error: Unbound module Helper
+  $ mockerface --open Mylib --stubs wrapped_src/mylib__User.mli wrapped_src/mylib__Helper.mli wrapped_src/mylib.mli -o with_open && echo ok
+  ok

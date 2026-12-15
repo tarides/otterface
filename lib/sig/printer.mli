@@ -1,15 +1,20 @@
 (** Print compiled signatures back to source text that recompiles. *)
 
-val signature : Env.t -> Types.signature -> string
+exception Unprintable of string
+(** A compiled signature with no source form: a recursive type group that refers
+    both to itself and to an outer type of the same name. *)
+
+val signature : ?path:string -> Env.t -> Types.signature -> string
 (** Source text of a signature, as in a [.mli] file. [env] is the environment
     before the signature. Each item is printed in [env] extended with the items
     before it and itself (except a [type nonrec] group, which cannot refer to
     itself), so that re-exports such as [type fpclass = Stdlib.fpclass = ...]
     keep their qualification and later items do not shadow earlier references.
     Top-level module aliases are printed with their raw path ([Stdlib__Arg], not
-    [Stdlib.Arg]). *)
+    [Stdlib.Arg]). [path] prefixes the names in error messages. Raises
+    {!Unprintable}. *)
 
-val modtype : Env.t -> Types.module_type -> string
+val modtype : ?path:string -> Env.t -> Types.module_type -> string
 (** Source text of a module type. *)
 
 val path : Env.t -> Path.t -> string

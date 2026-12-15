@@ -11,6 +11,58 @@ let parse_interface ~file text =
 
 let read_file file = In_channel.with_open_bin file In_channel.input_all
 
+(* An external whose primitive is a C function would need that function at
+   link time; only [%] builtins are kept as externals, the others become
+   [val] and get a failing stub. The attributes that only mean something on
+   an external ([@@noalloc], [@unboxed], ...) go with it. *)
+let external_only =
+  [
+    "unboxed";
+    "untagged";
+    "noalloc";
+    "builtin";
+    "no_effects";
+    "no_coeffects";
+    "only_generative_effects";
+    "poll";
+  ]
+
+let is_external_only (a : Parsetree.attribute) =
+  let name = a.attr_name.txt in
+  let name =
+    if String.starts_with ~prefix:"ocaml." name then
+      String.sub name 6 (String.length name - 6)
+    else name
+  in
+  List.mem name external_only
+
+let demote_externals signature =
+  let open Ast_mapper in
+  let strip attrs = List.filter (fun a -> not (is_external_only a)) attrs in
+  let type_mapper =
+    {
+      default_mapper with
+      typ =
+        (fun m (t : Parsetree.core_type) ->
+          default_mapper.typ m
+            { t with ptyp_attributes = strip t.ptyp_attributes });
+    }
+  in
+  let value_description mapper (vd : Parsetree.value_description) =
+    let vd = default_mapper.value_description mapper vd in
+    match vd.pval_prim with
+    | prim :: _ when not (String.starts_with ~prefix:"%" prim) ->
+        {
+          vd with
+          pval_prim = [];
+          pval_attributes = strip vd.pval_attributes;
+          pval_type = type_mapper.typ type_mapper vd.pval_type;
+        }
+    | _ -> vd
+  in
+  let mapper = { default_mapper with value_description } in
+  mapper.signature mapper signature
+
 let module_name file =
   String.capitalize_ascii Filename.(remove_extension (basename file))
 
@@ -40,30 +92,44 @@ let of_mlo file =
     items
 
 let of_mli file =
-  [
-    {
-      name = module_name file;
-      file;
-      signature = parse_interface ~file (read_file file);
-    };
-  ]
+  let name = module_name file in
+  if not (Unit_info.is_unit_name name) then
+    error "%s: %S is not a valid module name" file name;
+  [ { name; file; signature = parse_interface ~file (read_file file) } ]
 
 let of_cmi file =
   let cmi = Cmi_format.read_cmi file in
   let env = Compmisc.initial_env () in
   let text = Printer.signature env (Printer.unshadow env cmi.cmi_sign) in
-  [
-    {
-      name = cmi.cmi_name;
-      file;
-      signature = parse_interface ~file:(file ^ " (printed)") text;
-    };
-  ]
+  let signature =
+    try parse_interface ~file:(file ^ " (printed)") text
+    with (Syntaxerr.Error _ | Lexer.Error _) as exn ->
+      let line =
+        match Location.error_of_exn exn with
+        | Some (`Ok { main = { loc; _ }; _ }) -> loc.loc_start.pos_lnum
+        | _ -> 0
+      in
+      let text_line =
+        match List.nth_opt (String.split_on_char '\n' text) (line - 1) with
+        | Some l -> String.trim l
+        | None -> "?"
+      in
+      error
+        "%s: mockerface printed this interface as source that does not parse \
+         (line %d: %s); please report it"
+        file line text_line
+  in
+  [ { name = cmi.cmi_name; file; signature } ]
 
 let load file =
-  match Filename.extension file with
-  | ".mlo" -> of_mlo file
-  | ".mli" -> of_mli file
-  | ".cmi" -> of_cmi file
-  | ext ->
-      error "%s: unsupported input %S (expected .mlo, .mli or .cmi)" file ext
+  let sources =
+    match Filename.extension file with
+    | ".mlo" -> of_mlo file
+    | ".mli" -> of_mli file
+    | ".cmi" -> of_cmi file
+    | ext ->
+        error "%s: unsupported input %S (expected .mlo, .mli or .cmi)" file ext
+  in
+  List.map
+    (fun s -> { s with signature = demote_externals s.signature })
+    sources

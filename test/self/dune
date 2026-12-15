@@ -1,0 +1,12 @@
+; mockerface on itself and on its dependencies (about 15 s, so not part of
+; runtest): opam exec -- dune build @selftest
+
+(rule
+ (alias selftest)
+ (deps
+  run.sh
+  %{bin:mockerface}
+  (alias_rec %{project_root}/lib/all)
+  (alias_rec %{project_root}/bin/all))
+ (action
+  (run sh %{dep:run.sh} %{bin:mockerface} %{workspace_root})))

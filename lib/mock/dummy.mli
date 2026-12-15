@@ -16,9 +16,12 @@ type value = {
 val value : Env.t -> Types.type_expr -> value option
 (** A value of the type that can stand for a [val] of that type: built from
     constants, constructors, records, tuples, polymorphic variants and failing
-    functions. [None] when no value can be built (type variables, abstract types
-    of other modules, GADTs, private or open types, objects), or when the only
-    one found allocates mutable state while the type is polymorphic, so that it
-    would not generalise. *)
+    functions; a GADT constructor is used when its result type unifies with the
+    type. [None] when no value can be built (type variables, abstract types of
+    other modules, GADT constructors that do not fit, private or open types,
+    objects, types reached through a functor application such as [F(X).t], whose
+    constructors have no source form), or when the only one found allocates
+    mutable state while the type is polymorphic, so that it would not
+    generalise. *)
 
 val assert_false : Parsetree.expression

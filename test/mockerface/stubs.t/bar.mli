@@ -61,3 +61,40 @@ module Log : sig
   type change
   val change_log : (change -> unit) ref
 end
+
+(* Values of many shapes. *)
+val v : [ `A | `B of int ]
+val w : [> `A ]
+val pv : [< `A | `B ]
+val lz : 'a Lazy.t
+val arr : 'a array
+val ex : exn
+val lt : x:int * y:bool
+type u = U of int [@@unboxed]
+val uv : u
+type _ g = GI : int g | GB : bool g
+val gi : int g
+type g2 = A2 : g2
+val g2 : g2
+class type ct = object method m : int end
+
+(* A re-export of another unit's private type stays private. *)
+type reexport = Baz.priv = private Hidden of int
+
+(* An external of a C function is mocked as a value, so it links. *)
+external fork : unit -> int = "caml_unix_fork"
+
+(* A value through a functor application has no source form: no dummy. *)
+module F (X : sig end) : sig type color = Red | Green end
+module X : sig end
+val c : F(X).color
+val obj : < m : int >
+
+(* A recursive module holding an alias; a [with module] constraint. *)
+module rec RA : sig module L = Stdlib__List val f : unit -> int end
+and RB : sig val g : unit -> int end
+module type HAS = sig module M : sig type t end end
+module WM : HAS with module M = Safe
+
+(* A value inside a functor raises when the functor is applied. *)
+module Make2 (Y : sig type t end) : sig val v : Y.t end

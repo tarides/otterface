@@ -32,3 +32,40 @@ Each error names its cause and exits with status 1.
   $ mockerface --stubs recval.mli -o out
   mockerface: error: Recval.A: recursive modules with items other than functions are not supported
   [1]
+
+A module type that cannot be expanded has no stub.
+
+  $ printf 'module type S\nmodule M : S\n' > abs.mli
+  $ mockerface --stubs abs.mli -o out
+  mockerface: error: Abs.M: module type S cannot be expanded
+  [1]
+
+A .cmi with a type referring both to itself and to a shadowed outer type of
+the same name has no source form.
+
+  $ cat > ns.mli <<'EOF'
+  > module type S = sig type u  module M : sig type t = { x : t; y : u } end end
+  > type t
+  > include S with type u := t
+  > EOF
+  $ mkdir lib && ocamlc -c ns.mli && mv ns.cmi lib/
+  $ mockerface lib/ns.cmi -o out
+  mockerface: error: type M.t refers both to its own definition and to an outer type of the same name, which no source text can express
+  [1]
+
+An input is never overwritten by its mock.
+
+  $ printf '(* keep *)\nval x : int\n' > keep.mli
+  $ mockerface keep.mli -o .
+  mockerface: error: ./keep.mli would be overwritten by its mock
+  [1]
+  $ cat keep.mli
+  (* keep *)
+  val x : int
+
+A .mli must be named after a module.
+
+  $ printf 'val x : int\n' > a.b.mli
+  $ mockerface a.b.mli -o out
+  mockerface: error: a.b.mli: "A.b" is not a valid module name
+  [1]

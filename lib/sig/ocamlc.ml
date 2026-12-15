@@ -1,4 +1,4 @@
-type t = { exe : string; includes : string list }
+type t = { exe : string; includes : string list; opens : string list }
 
 exception Error of string
 
@@ -21,7 +21,11 @@ let compile t ~dir ~name file =
   let args =
     [ "-c"; "-no-alias-deps"; "-w"; "-a"; "-I"; dir ]
     @ List.concat_map (fun d -> [ "-I"; d ]) t.includes
-    @ (if nopervasives name then [ "-nopervasives" ] else [])
+    @ (if nopervasives name then [ "-nopervasives" ]
+       else
+         List.concat_map
+           (fun m -> if m = name then [] else [ "-open"; m ])
+           t.opens)
     @ [ file ]
   in
   match Sys.command (Filename.quote_command t.exe args) with

@@ -15,4 +15,9 @@ let () =
   Printf.printf "zero = %d, names = %d, color is Red: %b\n" Bar.zero
     (List.length Bar.names) (Bar.color = Bar.Red);
   (try raise (Bar.Failed "x") with Bar.Failed s -> Printf.printf "Failed %s caught\n" s);
-  Printf.printf "L.length = %d\n" (Bar.L.length [ 1; 2 ])
+  Printf.printf "L.length = %d\n" (Bar.L.length [ 1; 2 ]);
+  try_ "Bar.fork" (fun () -> ignore (Bar.fork ()));
+  try_ "Bar.RA.f" (fun () -> ignore (Bar.RA.f ()));
+  Printf.printf "v = %s, gi is GI: %b, uv is U 0: %b\n"
+    (match Bar.v with `A -> "`A" | `B n -> Printf.sprintf "`B %d" n)
+    (match Bar.gi with Bar.GI -> true) (Bar.uv = Bar.U 0)

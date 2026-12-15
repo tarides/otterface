@@ -18,17 +18,21 @@ let module_map entries =
       SMap.add name node acc)
     SMap.empty entries
 
-let direct_deps module_map ~is_mock (s : Source.t) =
+let direct_deps module_map ~opens ~is_mock (s : Source.t) =
   Depend.free_structure_names := SSet.empty;
   let bound =
     if Ocamlc.nopervasives s.name then module_map
-    else Depend.open_module module_map (Longident.Lident "Stdlib")
+    else
+      List.fold_left
+        (fun bound m -> Depend.open_module bound (Longident.Lident m))
+        module_map
+        ("Stdlib" :: List.filter (fun m -> m <> s.name) opens)
   in
   Depend.add_signature bound s.signature;
   SSet.elements !Depend.free_structure_names
   |> List.filter (fun n -> n <> s.name && is_mock n)
 
-let order ~maps sources =
+let order ?(opens = []) ~maps sources =
   let names = List.map (fun (s : Source.t) -> s.name) sources in
   let is_mock n = List.mem n names in
   let deps =
@@ -39,7 +43,7 @@ let order ~maps sources =
             @ List.map (fun (s : Source.t) -> (s.name, s.signature)) sources)
         in
         List.map
-          (fun (s : Source.t) -> (s.name, direct_deps map ~is_mock s))
+          (fun (s : Source.t) -> (s.name, direct_deps map ~opens ~is_mock s))
           sources)
   in
   let state = Hashtbl.create 16 in

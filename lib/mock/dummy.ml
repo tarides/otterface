@@ -5,6 +5,13 @@ let lid l = Location.mknoloc l
 let construct name arg = Exp.construct (lid (Longident.Lident name)) arg
 let assert_false = Exp.assert_ (construct "false" None)
 
+(* A path through a functor application ([F(X).t]) has no source form for its
+   constructors and fields ([F(X).Red] does not parse). *)
+let rec through_application = function
+  | Path.Papply _ -> true
+  | Pdot (p, _) | Pextra_ty (p, _) -> through_application p
+  | Pident _ -> false
+
 let qualify type_path name =
   match type_path with
   | Path.Pdot (prefix, _) ->
@@ -51,12 +58,12 @@ let rec build env depth ty =
             Option.map (fun (e, m) -> ((label, e), m)) (build env (depth + 1) t))
           components
         |> Option.map (fun (es, m) -> (Exp.tuple es, m))
-    | Tconstr (p, args, _) -> constr env depth p args
+    | Tconstr (p, args, _) -> constr env depth ty p args
     | Tvariant row -> variant env depth row
     | Tpoly (t, _) -> build env depth t
     | _ -> None
 
-and constr env depth p args =
+and constr env depth ty p args =
   let const c = Some (Exp.constant c, false) in
   let pure e = Some (e, false) in
   let is q = Path.same p q in
@@ -74,53 +81,74 @@ and constr env depth p args =
   else if is Predef.path_array then pure (Exp.array [])
   else if is Predef.path_lazy_t then pure (Exp.lazy_ assert_false)
   else if is Predef.path_exn then pure (construct "Not_found" None)
+  else if through_application p then None
   else
     match Env.find_type p env with
     | exception Not_found -> None
     | decl when decl.type_private = Asttypes.Private -> None
     | decl -> (
-        let instance t = Ctype.apply env decl.type_params t args in
         match decl.type_kind with
         | Type_variant (cstrs, _) ->
-            if List.exists (fun c -> c.cd_res <> None) cstrs then None
-            else
-              let constant, others =
-                List.partition (fun c -> c.cd_args = Cstr_tuple []) cstrs
-              in
-              List.find_map
-                (fun c ->
-                  let name = qualify p (Ident.name c.cd_id) in
-                  match c.cd_args with
-                  | Cstr_tuple [] -> Some (Exp.construct (lid name) None, false)
-                  | Cstr_tuple [ t ] ->
-                      build env (depth + 1) (instance t)
-                      |> Option.map (fun (e, m) ->
-                          (Exp.construct (lid name) (Some e), m))
-                  | Cstr_tuple ts ->
-                      all
-                        (fun t ->
-                          Option.map
-                            (fun (e, m) -> ((None, e), m))
-                            (build env (depth + 1) (instance t)))
-                        ts
-                      |> Option.map (fun (es, m) ->
-                          (Exp.construct (lid name) (Some (Exp.tuple es)), m))
-                  | Cstr_record labels ->
-                      fields env depth
-                        ~qualify:(fun n -> Longident.Lident n)
-                        instance labels
-                      |> Option.map (fun (e, m) ->
-                          (Exp.construct (lid name) (Some e), m)))
-                (constant @ others)
+            let constant, others =
+              List.partition (fun c -> c.cd_args = Cstr_tuple []) cstrs
+            in
+            List.find_map
+              (constructor env depth ty p decl args)
+              (constant @ others)
         | Type_record (labels, _) ->
-            fields env depth ~qualify:(qualify p) instance labels
+            let instance t = Ctype.apply env decl.type_params t args in
+            fields env depth ~qualify:(qualify p)
+              (List.map (fun l -> (l, instance l.ld_type)) labels)
         | Type_abstract _ | Type_open | Type_external _ -> None)
 
-and fields env depth ~qualify instance labels =
+(* A constructor applied to dummies of its argument types. For a GADT
+   constructor, its result type must unify with the wanted type; the
+   unification is undone once the expression is built. *)
+and constructor env depth ty p decl args c =
+  let name = lid (qualify p (Ident.name c.cd_id)) in
+  let arg_types =
+    match c.cd_args with
+    | Cstr_tuple ts -> ts
+    | Cstr_record labels -> List.map (fun l -> l.ld_type) labels
+  in
+  let build_with instances =
+    match (c.cd_args, instances) with
+    | Cstr_tuple [], _ -> Some (Exp.construct name None, false)
+    | Cstr_tuple [ _ ], [ t ] ->
+        build env (depth + 1) t
+        |> Option.map (fun (e, m) -> (Exp.construct name (Some e), m))
+    | Cstr_tuple _, ts ->
+        all
+          (fun t ->
+            Option.map (fun (e, m) -> ((None, e), m)) (build env (depth + 1) t))
+          ts
+        |> Option.map (fun (es, m) ->
+            (Exp.construct name (Some (Exp.tuple es)), m))
+    | Cstr_record labels, ts ->
+        fields env depth
+          ~qualify:(fun n -> Longident.Lident n)
+          (List.combine labels ts)
+        |> Option.map (fun (e, m) -> (Exp.construct name (Some e), m))
+  in
+  match c.cd_res with
+  | None ->
+      build_with
+        (List.map (fun t -> Ctype.apply env decl.type_params t args) arg_types)
+  | Some res -> (
+      let snapshot = Btype.snapshot () in
+      Fun.protect ~finally:(fun () -> Btype.backtrack snapshot) @@ fun () ->
+      match Ctype.instance_list (res :: arg_types) with
+      | res :: instances -> (
+          match Ctype.unify env res (Ctype.instance ty) with
+          | () -> build_with instances
+          | exception Ctype.Unify _ -> None)
+      | [] -> None)
+
+and fields env depth ~qualify labels =
   all
-    (fun l ->
+    (fun (l, t) ->
       let name = Ident.name l.ld_id in
-      build env (depth + 1) (instance l.ld_type)
+      build env (depth + 1) t
       |> Option.map (fun (e, m) ->
           ((lid (qualify name), e), m || l.ld_mutable = Asttypes.Mutable)))
     labels
@@ -146,6 +174,8 @@ and variant env depth row =
       | Rpresent (Some t) ->
           build env (depth + 1) t
           |> Option.map (fun (e, m) -> (Exp.variant label (Some e), m))
+      (* A tag the type only may have ([< `A | `B ]) fits none of its
+         instances: [`A] is not a [[< `B]]. *)
       | Reither _ | Rabsent -> None)
     (row_fields row)
 

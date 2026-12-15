@@ -15,8 +15,13 @@ val load : string -> t list
     - a [.cmi]: one entry, its signature printed with {!Printer} and parsed
       back. The load path must be initialised (see [Compmisc.init_path]).
 
-    Raises [Error] for another extension or another top-level item in a [.mlo];
-    syntax errors raise the parser's exceptions. *)
+    In every entry, an [external] whose primitive is a C function becomes a
+    [val]: a mock must link without that function. [%] builtins stay externals.
+
+    Raises [Error] for another extension, a [.mli] whose name is not a module
+    name, another top-level item in a [.mlo], or a [.cmi] printed as text that
+    does not parse; syntax errors in inputs raise the parser's exceptions.
+    {!Printer.Unprintable} escapes for a [.cmi] that has no source form. *)
 
 val file_name : string -> string
 (** [file_name "Lib__Module"] is ["lib__Module"]: the base name of the files of

@@ -26,3 +26,16 @@ A mock that misses an item fails the check.
               ^^^^^^^^^^^^^^^^^
   Error: Unbound value Lib__Module.twice
   [2]
+
+A second run into the same directory removes the mocks of the first one: a
+module that is no longer in the outerface is no longer there.
+
+  $ mockerface foo.mlo -o again && ls again | grep lib__Module
+  lib__Module.cmi
+  lib__Module.mli
+  $ sed '/^module Lib__Module/,$d' foo.mlo > nolib.mlo
+  $ mockerface nolib.mlo -o again && ls again
+  bar.cmi
+  bar.mli
+  baz.cmi
+  baz.mli
