@@ -1,0 +1,14 @@
+(* foo.mlo: Bar uses Baz, but is listed first. *)
+module Bar : sig
+  type t
+  val make : int -> t
+  val size : t -> Baz.size
+end
+module Baz : sig
+  type size = int
+  type kind = A | B of int [@otterface.unused]
+  val kind : kind
+end
+module Lib__Module : sig
+  val twice : int -> int
+end

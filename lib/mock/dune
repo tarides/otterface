@@ -1,0 +1,3 @@
+(library
+ (name mockerface)
+ (libraries otterface_sig compiler-libs.common))

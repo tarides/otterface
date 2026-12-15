@@ -1,0 +1,49 @@
+Mocks that reach each other through Stdlib's aliases are ordered by them:
+List mentions Seq.t, which is Stdlib__Seq, so Stdlib__Seq comes first.
+
+  $ cat > foo.mlo <<'EOF'
+  > module Stdlib__List : sig
+  >   val to_seq : 'a list -> 'a Seq.t
+  > end
+  > module Stdlib__Seq : sig
+  >   type 'a t = unit -> 'a node
+  >   and +'a node = Nil | Cons of 'a * 'a t
+  > end
+  > EOF
+  $ cat > foo.ml <<'EOF'
+  > let n = match List.to_seq [ 1 ] () with Seq.Nil -> 0 | Seq.Cons _ -> 1
+  > EOF
+  $ mockerface foo.mlo -o mocks
+  $ ocamlc -c -I mocks foo.ml && echo sound
+  sound
+
+A dune-style wrapped library: the alias module and its members.
+
+  $ cat > lib.mlo <<'EOF'
+  > module Mylib__Helper : sig val x : int end
+  > module Mylib : sig module Helper = Mylib__Helper end
+  > EOF
+  $ printf 'let y = Mylib.Helper.x + Helper.x\n' > user.ml
+  $ mockerface --stubs lib.mlo -o wrapped
+  $ ocamlc -c -no-alias-deps -I wrapped -open Mylib user.ml && echo sound
+  sound
+
+-I makes another library visible to the mocks.
+
+  $ mkdir dep && printf 'type t = int\n' > dep/other.mli && ocamlc -c dep/other.mli
+  $ printf 'module Bar : sig val v : Other.t end\n' > bar.mlo
+  $ mockerface bar.mlo -o without 2>&1 | grep -m1 Error
+  Error: Unbound module Other
+  $ mockerface -I dep bar.mlo -o with && echo ok
+  ok
+
+A compiler of another version is refused.
+
+  $ cat > fake <<'EOF'
+  > #!/bin/sh
+  > echo 4.14.0
+  > EOF
+  $ chmod +x fake
+  $ mockerface --ocamlc ./fake foo.mlo -o out
+  mockerface: error: ./fake -version printed "4.14.0", but mockerface was built with OCaml 5.5.2
+  [1]

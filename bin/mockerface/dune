@@ -1,0 +1,5 @@
+(executable
+ (name main)
+ (public_name mockerface)
+ (package otterface)
+ (libraries mockerface otterface_sig compiler-libs.common cmdliner))

@@ -1,0 +1,25 @@
+(** Print compiled signatures back to source text that recompiles. *)
+
+val signature : Env.t -> Types.signature -> string
+(** Source text of a signature, as in a [.mli] file. [env] is the environment
+    before the signature. Each item is printed in [env] extended with the items
+    before it and itself (except a [type nonrec] group, which cannot refer to
+    itself), so that re-exports such as [type fpclass = Stdlib.fpclass = ...]
+    keep their qualification and later items do not shadow earlier references.
+    Top-level module aliases are printed with their raw path ([Stdlib__Arg], not
+    [Stdlib.Arg]). *)
+
+val modtype : Env.t -> Types.module_type -> string
+(** Source text of a module type. *)
+
+val path : Env.t -> Path.t -> string
+(** Source text of a path. *)
+
+val type_expr : Env.t -> Types.type_expr -> string
+(** Source text of a type. *)
+
+val unshadow : Env.t -> Types.signature -> Types.signature
+(** When a module of the signature reuses the name of a global unit (as
+    [Misc.Stdlib] does), replaces the aliases that global exports
+    ([Stdlib.Format]) by their targets ([Stdlib__Format]), which stay reachable
+    under the local name. Apply it before {!signature}. *)

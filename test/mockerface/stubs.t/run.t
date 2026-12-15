@@ -1,0 +1,52 @@
+Failing stubs always link; a program starts unless a linked module holds a
+value no stub can build, and fails at the first call to a stub. Bar holds
+two such values: they are named in warnings, and Bar stops at startup.
+
+  $ mockerface --stubs baz.mli bar.mli -o mocks
+  mockerface: warning: no value for Bar.handle : Baz.handle; it raises Assert_failure when Bar is initialised
+  mockerface: warning: no value for Bar.cell : 'a option ref; it raises Assert_failure when Bar is initialised
+  $ ls mocks
+  bar.cmi
+  bar.cmo
+  bar.ml
+  bar.mli
+  baz.cmi
+  baz.cmo
+  baz.ml
+  baz.mli
+  $ ocamlc -I mocks mocks/baz.cmo mocks/bar.cmo foo.ml -o foo.byte
+  $ ./foo.byte
+  Fatal error: exception File "mocks/bar.ml", line 20, characters 13-19: Assertion failed
+  [2]
+
+Without those two values, the program runs: functions raise when called,
+externals and dummy values work.
+
+  $ mkdir quiet && grep -v -e '^val handle' -e '^val cell' bar.mli > quiet/bar.mli
+  $ mockerface --stubs baz.mli quiet/bar.mli -o quiet_mocks
+  $ ocamlc -I quiet_mocks quiet_mocks/baz.cmo quiet_mocks/bar.cmo foo.ml -o foo.byte
+  $ ./foo.byte
+  started
+  Bar.f: raised File "quiet_mocks/bar.ml", line 11, characters 29-35: Assertion failed
+  Bar.g: raised File "quiet_mocks/bar.ml", line 12, characters 10-16: Assertion failed
+  Bar.Safe.make: raised File "quiet_mocks/bar.ml", line 23, characters 13-19: Assertion failed
+  M.add: raised File "quiet_mocks/bar.ml", line 45, characters 16-22: Assertion failed
+  Bar.Tree.size: raised File "quiet_mocks/bar.ml", line 55, characters 6-12: Undefined recursive module
+  ident works
+  zero = 0, names = 0, color is Red: true
+  Failed x caught
+  L.length = 2
+
+The same stubs compile natively.
+
+  $ ocamlopt -w -a -I quiet_mocks quiet_mocks/baz.ml quiet_mocks/bar.ml foo.ml -o foo.exe
+  $ ./foo.exe | head -3
+  started
+  Bar.f: raised File "quiet_mocks/bar.ml", line 11, characters 29-35: Assertion failed
+  Bar.g: raised File "quiet_mocks/bar.ml", line 12, characters 10-16: Assertion failed
+
+A dummy holding mutable state is annotated with its type, so that its weak
+type variables do not escape the scope of local types.
+
+  $ grep change_log quiet_mocks/bar.ml
+  let (change_log : (change -> unit) ref) =

@@ -1,0 +1,3 @@
+(library
+ (name otterface_sig)
+ (libraries compiler-libs.common unix))
