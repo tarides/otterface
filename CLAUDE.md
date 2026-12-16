@@ -53,8 +53,8 @@ opam exec -- dune build
 opam exec -- dune runtest                              # all cram tests
 opam exec -- dune runtest test/mockerface/stubs.t     # one cram test
 opam exec -- dune promote                              # accept new cram output
-opam exec -- dune build @selftest                      # minutes, not in runtest
-opam exec -- dune build @selftest-full                 # ~30 min: every unit
+opam exec -- dune build @selftest                      # ~5 min, not in runtest
+opam exec -- dune build @selftest-full                 # ~1 h: every unit, library
 opam exec -- dune exec -- mockerface --help
 opam exec -- dune exec -- otterface --help
 ```
@@ -68,8 +68,11 @@ its dependencies (compiler-libs.common, cmdliner, unix), then type-checks its
 own sources against those mocks and links against the stubs; then otterface
 on three units of `lib/sig` (`@selftest-full`: every unit of `lib/` and
 `bin/`), compiled as dune does, each `.mlo` checked by compiling the unit
-against mockerface's mocks of it alone. Run `@selftest-full` after changing
-pruning, checks or `Mockdir`.
+against mockerface's mocks of it alone; then otterface on the same three
+units plus the alias module as a library (`@selftest-full`: each library of
+`lib/`), checked by building the library against its mocks. Run
+`@selftest-full` after changing pruning, checks, `Walk`, `Mock.merge` or
+`Mockdir`.
 
 If `_build` looks inconsistent (a target that dune will not rebuild), run
 `opam exec -- dune clean`: dune trusts its own record of `_build`.
@@ -159,14 +162,25 @@ Pipeline (`bin/otterface/main.ml`):
    judged by `Check.check`.
 5. `Check.contract`, then `Mlo.print` with `[@otterface.unused]` markers.
 
+Several commands (separated by `--`) make a library: steps 1-4 run for each
+unit, then `Check.merge` merges the mocks of each dependency
+(`Mock.merge`: item by item in the real interface's order, the more
+concrete of two declarations) and drops the library's own units;
+`Check.library` checks the whole library, compiling its units in build
+order into `work/check` against the mocks; `Prune.start_merged` and
+`Prune.run` shrink the merge again under that check; then step 5, with the
+`used` of every unit.
+
 A check (`Check.check`, memoized on the mock texts): `Mockdir.compile`
 recompiles the changed mocks and their dependents (old and new); each
 recompiled mock must be matched by its real interface (`Includemod`); the
-unit is compiled against the mocks alone and its fingerprint compared.
+unit (each unit of a library, in build order) is compiled against the mocks
+alone and its fingerprint compared.
 
 `test/ddmin` checks `Ddmin` (1-minimality, order, removing everything
 first); `test/mockdir` checks that after a mock fails to compile, the mocks
-it made stale are recompiled by the next call. Both run in `runtest`.
+it made stale are recompiled by the next call; `test/merge` checks
+`Mock.merge`. All run in `runtest`.
 
 Rules, each from a real failure:
 
@@ -197,6 +211,14 @@ Rules, each from a real failure:
   translation loads, are always among the starting mocks;
 - the unit's `.mli` is walked too: a name only the interface uses must
   resolve as before;
+- the fingerprint prints every fact without an environment, the unit's
+  signature item by item: printing a whole signature extends the
+  environment, and the compiler then rewrites `Mylib__B` as `Mylib.B`
+  whenever this process's load path holds a `Mylib`, which differs between
+  the reference and a check;
+- an import without a CRC (`Walk.aliases`) is a module alias that
+  `-no-alias-deps` never loaded: its mock starts outlined, since a dune
+  alias module's siblings can mention units its own command cannot see;
 - the fingerprint prints types on one line and reads `Stdlib__X` as `X`
   (`Walk.normalize`): the mock of compiler-libs' `Misc`, which shadows
   `Stdlib` with a submodule, must spell `Stdlib__Digest.t` what the real

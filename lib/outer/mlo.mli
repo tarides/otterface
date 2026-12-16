@@ -5,4 +5,4 @@ val print : used:(string * string) list -> Mock.t list -> string
     order. Variant constructors and record fields that no entry of [used] (see
     {!Walk.used}) can be are marked [[@otterface.unused]]: an entry whose path
     names a mock's type is matched by that path, any other by the type's last
-    name. *)
+    name. Empty when [mocks] is. *)

@@ -2,18 +2,23 @@ open Otterface_sig
 
 type mode = Default | Full
 
+(* A unit of the library (a library of one unit when its outerface is
+   inferred alone). *)
+type unit_ = { cmd : Command.t; reference : Walk.t }
+
 type t = {
-  cmd : Command.t;
+  units : unit_ list;  (** In build order. *)
+  exe : string;
   mode : mode;
-  work : string;
   stdlib : string;
       (** The directory of [stdlib.cmi]: the real one and
           [camlinternalFormatBasics.cmi] by default, their mocks with [Full]. *)
   visible : string;  (** The other mocks. *)
   hidden_dir : string;  (** The mocks of the units only [-H] provides. *)
-  hidden : (string, unit) Hashtbl.t;  (** Those units. *)
+  out : string;
+      (** Where a check compiles the units ([work/check]); for a library, on the
+          load path after the mocks. *)
   mockdir : Mockdir.t;
-  reference : Walk.t;
   env : Env.t Lazy.t;
   stdlib_map : (string * Parsetree.signature) list Lazy.t;
   memo : (string, bool) Hashtbl.t;
@@ -69,6 +74,111 @@ let clean dir =
   Mockdir.remove_tree dir;
   Mockdir.mkdir_p dir
 
+let includes units =
+  List.fold_left
+    (fun acc u ->
+      List.fold_left
+        (fun acc d -> if List.mem d acc then acc else acc @ [ d ])
+        acc
+        (u.cmd.includes @ u.cmd.hidden))
+    [] units
+
+(* The unit's directories are visible to some command, or hidden from all
+   that see them: a unit only the -H directories of the commands provide. *)
+let hidden_file units file =
+  let real d = try Unix.realpath d with Unix.Unix_error _ -> d in
+  let dir = real (Filename.dirname file) in
+  let is d = real (Misc.expand_directory Config.standard_library d) = dir in
+  List.exists (fun u -> List.exists is u.cmd.hidden) units
+  && not (List.exists (fun u -> List.exists is u.cmd.includes) units)
+
+let find_cmi name =
+  match Load_path.find_normalized (Source.file_name name ^ ".cmi") with
+  | file -> file
+  | exception Not_found ->
+      error "cannot find the interface of %s on the command's load path" name
+
+let setup units mode ~work =
+  let exe = (List.hd units).cmd.exe in
+  (* The standard library directory is never on the load path of a check, or
+     a mock removed from the mock directory would be replaced by the real
+     interface. By default, the real units of the mode get a directory of
+     their own; with [Full], their mocks do. The compiler adds the units of
+     the directory of [stdlib.cmi] before opening Stdlib and those of the
+     others after, so that they shadow its components (Typemod.initial_env):
+     a mock must sit where its real unit was. *)
+  let stdlib = Filename.concat work "stdlib" in
+  clean stdlib;
+  (match mode with
+  | Full -> ()
+  | Default ->
+      let where =
+        match Ocamlc.capture exe [ "-where" ] with
+        | 0, out -> String.trim out
+        | _ -> error "cannot run %s -where" exe
+      in
+      List.iter
+        (fun name ->
+          let file = Source.file_name name ^ ".cmi" in
+          let text =
+            In_channel.with_open_bin
+              (Filename.concat where file)
+              In_channel.input_all
+          in
+          Mockdir.write (Filename.concat stdlib file) text)
+        (real_units mode));
+  let visible = Filename.concat work "mocks" in
+  let hidden_dir = Filename.concat work "hidden" in
+  let hidden = Hashtbl.create 16 in
+  let real_load_path () = Mockdir.init_load_path (includes units) in
+  let place name =
+    if mode = Full && Ocamlc.nopervasives name then stdlib
+    else
+      let hide =
+        match Hashtbl.find_opt hidden name with
+        | Some h -> h
+        | None ->
+            real_load_path ();
+            let h = hidden_file units (find_cmi name) in
+            Hashtbl.replace hidden name h;
+            h
+      in
+      if hide then hidden_dir else visible
+  in
+  (* Mocks compile as their libraries did, with the hidden ones visible; only
+     the unit sees them through -H. *)
+  let ocamlc =
+    {
+      Ocamlc.exe;
+      includes = [ stdlib; visible; hidden_dir ];
+      opens = [];
+      nostdlib = true;
+    }
+  in
+  {
+    units;
+    exe;
+    mode;
+    stdlib;
+    visible;
+    hidden_dir;
+    out = Filename.concat work "check";
+    mockdir = Mockdir.create ocamlc ~place;
+    env =
+      lazy
+        ((* Inclusion checks would report the real items' alerts. *)
+         Warnings.parse_alert_option "-all";
+         ignore (Warnings.parse_options false "-a");
+         real_load_path ();
+         Compmisc.initial_env ());
+    stdlib_map =
+      lazy
+        (real_load_path ();
+         Mockdir.real_maps [] []);
+    memo = Hashtbl.create 256;
+    checks = 0;
+  }
+
 let create (cmd : Command.t) mode ~work =
   let out = Filename.concat work "reference" in
   clean out;
@@ -86,86 +196,71 @@ let create (cmd : Command.t) mode ~work =
       | _, output ->
           error "the unit does not compile as given:\n%s" (String.trim output))
     commands;
-  (* The standard library directory is never on the load path of a check, or
-     a mock removed from the mock directory would be replaced by the real
-     interface. By default, the real units of the mode get a directory of
-     their own; with [Full], their mocks do. The compiler adds the units of
-     the directory of [stdlib.cmi] before opening Stdlib and those of the
-     others after, so that they shadow its components (Typemod.initial_env):
-     a mock must sit where its real unit was. *)
-  let stdlib = Filename.concat work "stdlib" in
-  clean stdlib;
-  (match mode with
-  | Full -> ()
-  | Default ->
-      let where =
-        match Ocamlc.capture cmd.exe [ "-where" ] with
-        | 0, out -> String.trim out
-        | _ -> error "cannot run %s -where" cmd.exe
-      in
+  setup [ { cmd; reference = walk cmt cmti } ] mode ~work
+
+let library checks ~work =
+  match checks with
+  | [] -> invalid_arg "Check.library: no unit"
+  | first :: _ ->
+      let units = List.concat_map (fun t -> t.units) checks in
+      let names = List.map (fun u -> u.cmd.name) units in
       List.iter
-        (fun name ->
-          let file = Source.file_name name ^ ".cmi" in
-          let text =
-            In_channel.with_open_bin
-              (Filename.concat where file)
-              In_channel.input_all
-          in
-          Mockdir.write (Filename.concat stdlib file) text)
-        (real_units mode));
-  let visible = Filename.concat work "mocks" in
-  let hidden_dir = Filename.concat work "hidden" in
-  let hidden = Hashtbl.create 16 in
-  let place name =
-    if mode = Full && Ocamlc.nopervasives name then stdlib
-    else if Hashtbl.mem hidden name then hidden_dir
-    else visible
-  in
-  (* Mocks compile as their libraries did, with the hidden ones visible; only
-     the unit sees them through -H. *)
-  let ocamlc =
-    {
-      Ocamlc.exe = cmd.exe;
-      includes = [ stdlib; visible; hidden_dir ];
-      opens = [];
-      nostdlib = true;
-    }
-  in
-  let real_load_path () = Mockdir.init_load_path (cmd.includes @ cmd.hidden) in
-  {
-    cmd;
-    mode;
-    work;
-    stdlib;
-    visible;
-    hidden_dir;
-    hidden;
-    mockdir = Mockdir.create ocamlc ~place;
-    reference = walk cmt cmti;
-    env =
-      lazy
-        ((* Inclusion checks would report the real items' alerts. *)
-         Warnings.parse_alert_option "-all";
-         ignore (Warnings.parse_options false "-a");
-         real_load_path ();
-         Compmisc.initial_env ());
-    stdlib_map =
-      lazy
-        (real_load_path ();
-         Mockdir.real_maps [] []);
-    memo = Hashtbl.create 256;
-    checks = 0;
-  }
+        (fun u ->
+          if
+            List.length (List.filter (( = ) u.cmd.name) names) > 1
+            || u.cmd.exe <> first.exe
+          then
+            invalid_arg
+              "Check.library: two checks of one unit, or different compilers")
+        units;
+      let graph =
+        List.map
+          (fun u ->
+            ( u.cmd.name,
+              (* An alias does not need its target compiled first: the
+                 alias module comes before the units it names. *)
+              List.filter
+                (fun n ->
+                  List.mem n names && not (List.mem n u.reference.aliases))
+                u.reference.imports ))
+          units
+      in
+      let order = Deps.sort graph in
+      let units =
+        List.map (fun n -> List.find (fun u -> u.cmd.name = n) units) order
+      in
+      setup units first.mode ~work
 
-let reference t = t.reference
+let units t = List.map (fun u -> u.cmd.name) t.units
+let used t = List.concat_map (fun u -> u.reference.used) t.units
 let checks t = t.checks
-let real_load_path t = Mockdir.init_load_path (t.cmd.includes @ t.cmd.hidden)
+let real_load_path t = Mockdir.init_load_path (includes t.units)
 
-let find_cmi name =
-  match Load_path.find_normalized (Source.file_name name ^ ".cmi") with
-  | file -> file
-  | exception Not_found ->
-      error "cannot find the interface of %s on the command's load path" name
+let whole t name =
+  real_load_path t;
+  Mock.load (find_cmi name)
+
+let merge t mocks =
+  real_load_path t;
+  let own = units t in
+  let names =
+    List.sort_uniq compare (List.map (fun (m : Mock.t) -> m.name) mocks)
+  in
+  List.filter_map
+    (fun n ->
+      if List.mem n own then None
+      else
+        match List.filter (fun (m : Mock.t) -> m.name = n) mocks with
+        | [] -> None
+        | m :: ms ->
+            List.iter
+              (fun (m' : Mock.t) ->
+                if Digest.file m'.cmi <> Digest.file m.cmi then
+                  error "the commands see two interfaces of %s: %s and %s" n
+                    m.cmi m'.cmi)
+              ms;
+            Some (List.fold_left Mock.merge m ms))
+    names
 
 let sources mocks = List.map Mock.source mocks
 
@@ -173,32 +268,41 @@ let sources mocks = List.map Mock.source mocks
    never mocked by default. *)
 let maps t = match t.mode with Default -> Lazy.force t.stdlib_map | Full -> []
 
-(* A unit only the command's -H directories provide. *)
-let is_hidden t file =
-  let real d = try Unix.realpath d with Unix.Unix_error _ -> d in
-  let dir = real (Filename.dirname file) in
-  List.exists
-    (fun d -> real (Misc.expand_directory Config.standard_library d) = dir)
-    t.cmd.hidden
-  && not
-       (List.exists
-          (fun d ->
-            real (Misc.expand_directory Config.standard_library d) = dir)
-          t.cmd.includes)
-
 (* Units that translation, not typing, loads: a lazy pattern, an object, a
    recursive module. *)
 let support = [ "CamlinternalLazy"; "CamlinternalOO"; "CamlinternalMod" ]
 
+(* [mocks] and the units they mention, until none is missing, except the real
+   units of the mode and the units checked. *)
+let rec close t ~outline mocks =
+  let missing =
+    Deps.externals ~maps:(maps t) (sources mocks)
+    |> List.filter (fun n ->
+        (not (List.mem n (real_units t.mode))) && not (List.mem n (units t)))
+  in
+  if missing = [] then mocks
+  else
+    close t ~outline
+      (mocks
+      @ List.map
+          (fun n ->
+            let m = Mock.load (find_cmi n) in
+            if outline n then Mock.outline m else m)
+          missing)
+
+let complete t ~outline mocks =
+  real_load_path t;
+  close t ~outline mocks
+
 let mocks t ~seed ~outline =
   real_load_path t;
   let real = real_units t.mode in
-  let r = t.reference in
-  let load n =
-    let file = find_cmi n in
-    if is_hidden t file then Hashtbl.replace t.hidden n ();
-    Mock.load file
+  let r =
+    match t.units with
+    | [ u ] -> u.reference
+    | _ -> invalid_arg "Check.mocks: a library"
   in
+  let load n = Mock.load (find_cmi n) in
   let available n =
     match Load_path.find_normalized (Source.file_name n ^ ".cmi") with
     | _ -> true
@@ -218,9 +322,12 @@ let mocks t ~seed ~outline =
   let seeded types =
     List.map
       (fun (m : Mock.t) ->
-        (* The compiler's support units ([CamlinternalLazy],
-           [CamlinternalOO], ...) hold values it looks up by name. *)
-        if
+        if seed m.name && List.mem m.name r.aliases then
+          (* Only aliased: its interface was never read. *)
+          Mock.outline m
+        else if
+          (* The compiler's support units ([CamlinternalLazy],
+             [CamlinternalOO], ...) hold values it looks up by name. *)
           seed m.name
           && (not (List.mem m.name r.module_uses))
           && not (String.starts_with ~prefix:"Camlinternal" m.name)
@@ -237,22 +344,7 @@ let mocks t ~seed ~outline =
     in
     if types' = types then mocks else fix types'
   in
-  let rec close mocks =
-    let missing =
-      Deps.externals ~maps:(maps t) (sources mocks)
-      |> List.filter (fun n -> not (List.mem n real))
-    in
-    if missing = [] then mocks
-    else
-      close
-        (mocks
-        @ List.map
-            (fun n ->
-              let m = load n in
-              if outline n then Mock.outline m else m)
-            missing)
-  in
-  close (fix r.types)
+  close t ~outline (fix r.types)
 
 (* Stdlib and CamlinternalFormatBasics first: every other mock opens Stdlib,
    which Deps does not count as a dependency. *)
@@ -321,40 +413,54 @@ let run t mocks texts =
           in
           why (Mock_fails (name, msg)) msg
       | None -> (
-          let out = Filename.concat t.work "check" in
+          let out = t.out in
           clean out;
+          let library = List.length t.units > 1 in
           let load =
             [ "-nostdlib"; "-I"; t.stdlib; "-I"; t.visible; "-H"; t.hidden_dir ]
+            @ if library then [ "-I"; out ] else []
           in
-          let commands, cmt, cmti =
-            unit_commands t.cmd ~nocwd:true ~load ~out
+          let the u =
+            if library then "the unit " ^ u.cmd.name else "the unit"
           in
-          let failed =
-            List.find_map
-              (fun args ->
-                match Ocamlc.capture t.cmd.exe args with
-                | 0, _ -> None
-                | _, output -> Some output)
-              commands
+          (* Each unit in build order, against the mocks and the units
+             before it. *)
+          let unit_outcome u =
+            let commands, cmt, cmti =
+              unit_commands u.cmd ~nocwd:true ~load ~out
+            in
+            let failed =
+              List.find_map
+                (fun args ->
+                  match Ocamlc.capture t.exe args with
+                  | 0, _ -> None
+                  | _, output -> Some output)
+                commands
+            in
+            match failed with
+            | Some output ->
+                Some
+                  (why
+                     (Unit_fails (String.trim output))
+                     (the u ^ " does not compile:\n" ^ String.trim output))
+            | None ->
+                let found = (walk cmt cmti).fingerprint in
+                let expected = u.reference.fingerprint in
+                if found = expected then None
+                else
+                  let minus a b = List.filter (fun x -> not (List.mem x b)) a in
+                  let msg =
+                    String.concat "\n"
+                      (((if library then u.cmd.name ^ ": " else "")
+                       ^ "names resolve differently:")
+                       :: List.map (( ^ ) "- ") (minus expected found)
+                      @ List.map (( ^ ) "+ ") (minus found expected))
+                  in
+                  Some (why (Unit_fails msg) msg)
           in
-          match failed with
-          | Some output ->
-              why
-                (Unit_fails (String.trim output))
-                ("the unit does not compile:\n" ^ String.trim output)
-          | None ->
-              let found = (walk cmt cmti).fingerprint in
-              let expected = t.reference.fingerprint in
-              if found = expected then Passes
-              else
-                let minus a b = List.filter (fun x -> not (List.mem x b)) a in
-                let msg =
-                  String.concat "\n"
-                    ("names resolve differently:"
-                     :: List.map (( ^ ) "- ") (minus expected found)
-                    @ List.map (( ^ ) "+ ") (minus found expected))
-                in
-                why (Unit_fails msg) msg))
+          match List.find_map unit_outcome t.units with
+          | Some outcome -> outcome
+          | None -> Passes))
 
 let diagnose t mocks =
   t.checks <- t.checks + 1;

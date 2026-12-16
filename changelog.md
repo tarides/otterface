@@ -2,6 +2,29 @@
 
 Completed work, most recent first.
 
+## 2026-12-16: Library outerfaces
+
+`otterface -- CMD1 -- CMD2 ...` infers the outerface of a library from the
+commands of all its units, alias module included: what the library needs
+from other libraries, its own units left out. Each unit's outerface is
+inferred as before; `Mock.merge` merges them item by item in the real
+interface's order, keeping the more concrete of two declarations; the merge
+is then shrunk again under a check that compiles every unit in build order
+against the mocks (`Check.library`), so a library's `.mlo` keeps the
+promises of a unit's: sound, faithful, 1-minimal. `test/merge` and
+`library.t` test it; `@selftest` runs it on three units of `lib/sig`,
+`@selftest-full` on each library of `lib/`, which takes them to about five
+minutes and about an hour.
+
+Two faults kept otterface from inferring a dune alias module (tested in
+`library.t`): the
+fingerprint printed the unit's signature in an environment that grew item
+by item, so the compiler rewrote `Mylib__B` as `Mylib.B` depending on this
+process's load path, and the alias module never matched its reference; and
+the units an alias module only aliases (imports without a CRC) were mocked
+whole, needing units its own command cannot see. The signature is now
+printed item by item, and such units start outlined.
+
 ## 2026-12-15: Cram tests out of GitHub's language statistics
 
 GitHub's linguist counted the cram tests (`*.t`) as Raku and reported

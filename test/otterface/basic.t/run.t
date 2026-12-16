@@ -44,7 +44,7 @@ The outerface is sound: the unit compiles against its mocks alone.
 
 -v reports progress on standard error.
 
-  $ otterface -v -- ocamlc -c -I . foo.ml 2>&1 >/dev/null | grep -v ' items ' | sed 's/[0-9.]* s$/N s/; s/^otterface: [0-9]* checks/otterface: N checks/'
+  $ otterface -v -- ocamlc -c -I . foo.ml 2>&1 >/dev/null | grep -v -e ' items ' -e ' item ' | sed 's/[0-9.]* s$/N s/; s/^otterface: [0-9]* checks/otterface: N checks/'
   otterface: starting from 8 mocks (seeded, outlined)
   otterface: N checks in N s
 

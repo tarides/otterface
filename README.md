@@ -1,8 +1,8 @@
 # otterface
 
-Otterface infers the *outerface* of an OCaml compilation unit: a cut-down
-signature of everything the unit uses from other modules, written to a
-`.mlo` file. It is the counterpart of `ocamlc -i`, which infers what a unit
+Otterface infers the *outerface* of an OCaml compilation unit, or of a
+library: a cut-down signature of everything it uses from other modules,
+written to a `.mlo` file. It is the counterpart of `ocamlc -i`, which infers what a unit
 provides.
 
 This repository holds two tools sharing one library:

@@ -24,6 +24,9 @@ type t = {
           values may be needed. *)
   imports : string list;
       (** The interfaces the unit imports, itself excluded. *)
+  aliases : string list;
+      (** The imports only named by a module alias, whose interface was not
+          loaded ([-no-alias-deps]): [Mylib__A] in [module A = Mylib__A]. *)
 }
 
 val read : string -> t

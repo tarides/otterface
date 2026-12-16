@@ -1,15 +1,16 @@
 # otterface
 
-Otterface infers the *outerface* of an OCaml compilation unit: a cut-down
-signature of everything the unit uses from other modules, written to a
-`.mlo` file.
+Otterface infers the *outerface* of an OCaml compilation unit, or of a
+library: a cut-down signature of everything it uses from other modules,
+written to a `.mlo` file.
 
 ```sh
-otterface [-o FILE] [-v] [--mock-stdlib] -- COMPILE-COMMAND...
+otterface [-o FILE] [-v] [--mock-stdlib] -- COMPILE-COMMAND... [-- COMPILE-COMMAND...]...
 ```
 
 Give it the command that compiles the unit, after `--`, as dune runs it
-(`dune rules` prints it) or as you would type it. `otterface --help` lists
+(`dune rules` prints it) or as you would type it; several commands give
+[a library's outerface](#a-librarys-outerface). `otterface --help` lists
 the options.
 
 ## Checking an outerface
@@ -25,6 +26,43 @@ by the mocks. A unit with an interface: compile `foo.mli` against the mocks
 first (`ocamlc -c -nocwd -I mocks -o out/foo.cmi foo.mli`), then `foo.ml`
 with `-cmi-file out/foo.cmi`. (`-nocwd`: the compiler searches the current
 directory first, where the real `.cmi` files may be.)
+
+## A library's outerface
+
+```sh
+otterface -o mylib.mlo \
+  -- ocamlc -c -I . -no-alias-deps -w -49 -o mylib.cmo mylib.ml \
+  -- ocamlc -c -I . -I ext -no-alias-deps -open Mylib -o mylib__A.cmo a.ml \
+  -- ocamlc -c -I . -I ext -no-alias-deps -open Mylib -o mylib__B.cmo b.ml
+```
+
+Several commands, separated by `--`, make a library: give every command
+that compiles one of its units, its alias module included (dune's
+`mylib.ml-gen`), all running the same compiler. The `.mlo` then holds what
+the library needs from other libraries; its own units (the units of the
+commands) are left out. Otterface infers each unit's outerface, merges them
+module by module and item by item, and shrinks the merge again for as long
+as the library builds against it with every name resolving as before.
+
+Check it by building the library against the mocks: the alias module
+first, then each unit after those it uses, with the flags of its command,
+its `-I` directories replaced by the mocks and by the directory the units
+are compiled into. Only `Stdlib` itself stays real: with the standard
+library directory on the load path, a `Stdlib__X` missing from the mocks
+would be found there.
+
+```sh
+mockerface mylib.mlo -o mocks
+mkdir real out
+cp "$(ocamlc -where)/stdlib.cmi" "$(ocamlc -where)/camlinternalFormatBasics.cmi" real/
+ocamlc -c -nostdlib -nocwd -I real -I mocks -I out -no-alias-deps -w -49 -o out/mylib.cmo mylib.ml
+ocamlc -c -nostdlib -nocwd -I real -I mocks -I out -no-alias-deps -open Mylib -o out/mylib__A.cmo a.ml
+ocamlc -c -nostdlib -nocwd -I real -I mocks -I out -no-alias-deps -open Mylib -o out/mylib__B.cmo b.ml
+```
+
+A unit the alias module is not given for is a dependency like any other,
+mocked. A unit is mocked apart and seen through `-H` (see below) when some
+command reaches it through `-H` and none through `-I`.
 
 ## The `.mlo`
 
@@ -57,6 +95,10 @@ item at the same type, and each real interface still matches its mock.
   or injectivity annotation breaks soundness or faithfulness. A minimum may
   not exist: OCaml signatures cannot say "x and f agree on some type"
   without naming it.
+
+A library's `.mlo` promises the same of the library: it builds against it
+with every unit's names resolving as before, the real interfaces satisfy
+it, and no single operation applies without breaking either.
 
 ## Options and limits
 

@@ -79,4 +79,4 @@ let print ~used mocks =
              (Ast_helper.Mty.signature (mark ~used ~units m.name m.signature))))
       mocks
   in
-  Format.asprintf "%a@." Pprintast.signature items
+  if items = [] then "" else Format.asprintf "%a@." Pprintast.signature items

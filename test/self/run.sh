@@ -15,6 +15,10 @@
 # 5. Otterface on units of lib/ and bin/, compiled as dune does: three units
 #    of lib/sig (quick), or every unit (full). Each outerface goes through
 #    mockerface, and the unit must compile against those mocks alone.
+# 6. Otterface on libraries of lib/, given every command (alias module
+#    included): three units of lib/sig (quick), or each library whole (full).
+#    Each outerface goes through mockerface, and the library must build
+#    against those mocks alone.
 #
 # Exits non-zero when a step does not give the expected outcome.
 #
@@ -23,8 +27,8 @@
 #   OTTERFACE   the otterface executable
 #   BUILD_ROOT  dune's build context (_build/default): compiled interfaces
 #               and copies of the sources of lib/ and bin/
-#   quick|full  how many units step 5 covers (a few minutes, or about half
-#               an hour)
+#   quick|full  how many units steps 5 and 6 cover (about five minutes, or
+#               about an hour)
 # Run it with: opam exec -- dune build @selftest (quick) or @selftest-full
 set -eu
 
@@ -210,21 +214,91 @@ if [ "$scope" = quick ]; then
     outerface "lib/sig/$f.ml" $sig Otterface_sig otterface_sig__ \
       "$cl" "$stdlib/unix"
   done
+else
+  for f in "$root"/lib/sig/*.ml; do
+    outerface "lib/sig/$(basename "$f")" $sig Otterface_sig otterface_sig__ \
+      "$cl" "$stdlib/unix"
+  done
+  for f in "$root"/lib/mock/*.ml; do
+    outerface "lib/mock/$(basename "$f")" $mock Mockerface mockerface__ \
+      "$cl" $sig
+  done
+  for f in "$root"/lib/outer/*.ml; do
+    outerface "lib/outer/$(basename "$f")" $outer Otterface_outer \
+      otterface_outer__ "$cl" "$stdlib/unix" $sig
+  done
+  outerface bin/mockerface/main.ml bin/mockerface/.main.eobjs/byte - \
+    dune__exe__ "$lib/cmdliner" "$cl" "$stdlib/unix" $mock $sig
+  outerface bin/otterface/main.ml bin/otterface/.main.eobjs/byte - \
+    dune__exe__ "$lib/cmdliner" "$cl" "$stdlib/unix" $outer $sig
+fi
+
+echo "== 6. otterface on its own libraries ($scope), checked by mockerface"
+mkdir real
+cp "$stdlib/stdlib.cmi" "$stdlib/camlinternalFormatBasics.cmi" real/
+# A library: the commands of its alias module and of some of its units, as
+# dune runs them. Its outerface goes through mockerface, and the library
+# must build against those mocks alone: the alias module, then each unit in
+# dependency order, each against the units before it.
+library() { # alias-module obj prefix "sources" dir...
+  open=$1 obj=$2 prefix=$3 srcs=$4
+  shift 4
+  incs=""
+  for d in "$@"; do incs="$incs -I $d"; done
+  lc=$(file_base "$open")
+  dir=$(dirname "$(echo "$srcs" | awk '{ print $1 }')")
+  alias_flags="-nopervasives -nostdlib -w -49 $flags"
+  set -- -- ocamlc $alias_flags -I "$obj" -o "$obj/$lc.cmo" -c \
+    -impl "$dir/$lc.ml-gen"
+  for src in $srcs; do
+    base=$(basename "$src" .ml)
+    unit=$prefix$(echo "$base" | awk '{ print toupper(substr($0,1,1)) substr($0,2) }')
+    set -- "$@" -- ocamlc $flags -I "$obj" $incs -open "$open" \
+      -o "$obj/$unit.cmo" -c -impl "$src"
+  done
+  start=$(date +%s)
+  (cd "$root" && "$otterface" -o "$work/mlo/lib-$lc.mlo" "$@") ||
+    fail "step 6: otterface on $open"
+  "$mockerface" "mlo/lib-$lc.mlo" -o "mocks-$lc" 2> "mock-$lc.err" ||
+    { cat "mock-$lc.err"; fail "step 6: mockerface on the outerface of $open"; }
+  out=out-$lc
+  mkdir "$out"
+  # Only Stdlib itself real: a Stdlib__X missing from the mocks must not
+  # be found in the standard library directory.
+  strict="-nostdlib -I real -I mocks-$lc"
+  ocamlc -c -nocwd $alias_flags $strict -o "$out/$lc.cmo" \
+    -impl "$root/$dir/$lc.ml-gen" || fail "step 6: $lc.ml-gen against its mocks"
+  files=$(for src in $srcs; do
+    base=$(basename "$src" .ml)
+    echo "$base.ml"
+    if [ -f "$root/$dir/$base.mli" ]; then echo "$base.mli"; fi
+  done)
+  for f in $(cd "$root/$dir" && ocamldep -sort $files); do
+    base=$(basename "$f" | sed 's/\.mli*$//')
+    unit=$prefix$(echo "$base" | awk '{ print toupper(substr($0,1,1)) substr($0,2) }')
+    case $f in
+      *.mli) ocamlc -c -nocwd $flags $strict -I "$out" -open "$open" \
+          -o "$out/$unit.cmi" "$root/$dir/$f" ||
+          fail "step 6: $dir/$f against its mocks" ;;
+      *)
+        if [ -f "$root/$dir/$base.mli" ]; then cmi="-cmi-file $out/$unit.cmi"
+        else cmi=""; fi
+        ocamlc -c -nocwd $flags $strict -I "$out" -open "$open" $cmi \
+          -o "$out/$unit.cmo" -impl "$root/$dir/$f" ||
+          fail "step 6: $dir/$f against its mocks" ;;
+    esac
+  done
+  echo "$open ($(echo $srcs | wc -w) units): $(grep -c '^module' "mlo/lib-$lc.mlo") modules," \
+    "$(wc -l < "mlo/lib-$lc.mlo") lines, $(($(date +%s) - start)) s"
+}
+if [ "$scope" = quick ]; then
+  library Otterface_sig $sig otterface_sig__ \
+    "lib/sig/ocamlc.ml lib/sig/deps.ml lib/sig/printer.ml" "$cl" "$stdlib/unix"
   exit 0
 fi
-for f in "$root"/lib/sig/*.ml; do
-  outerface "lib/sig/$(basename "$f")" $sig Otterface_sig otterface_sig__ \
-    "$cl" "$stdlib/unix"
-done
-for f in "$root"/lib/mock/*.ml; do
-  outerface "lib/mock/$(basename "$f")" $mock Mockerface mockerface__ \
-    "$cl" $sig
-done
-for f in "$root"/lib/outer/*.ml; do
-  outerface "lib/outer/$(basename "$f")" $outer Otterface_outer \
-    otterface_outer__ "$cl" "$stdlib/unix" $sig
-done
-outerface bin/mockerface/main.ml bin/mockerface/.main.eobjs/byte - \
-  dune__exe__ "$lib/cmdliner" "$cl" "$stdlib/unix" $mock $sig
-outerface bin/otterface/main.ml bin/otterface/.main.eobjs/byte - \
-  dune__exe__ "$lib/cmdliner" "$cl" "$stdlib/unix" $outer $sig
+library Otterface_sig $sig otterface_sig__ \
+  "$(cd "$root" && echo lib/sig/*.ml)" "$cl" "$stdlib/unix"
+library Mockerface $mock mockerface__ \
+  "$(cd "$root" && echo lib/mock/*.ml)" "$cl" $sig
+library Otterface_outer $outer otterface_outer__ \
+  "$(cd "$root" && echo lib/outer/*.ml)" "$cl" "$stdlib/unix" $sig

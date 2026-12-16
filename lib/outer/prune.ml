@@ -1,32 +1,54 @@
 open Parsetree
 
-let start ?(log = ignore) check =
-  (* Seeding and outlining are guesses: a mock that no longer compiles is
-     taken whole, one at a time; if the unit itself fails, all are. *)
+(* [made] and [made_or] say how [initial] makes the mocks, for the log:
+   "seeded, outlined" and "seeded or outlined". *)
+let relax ?(log = ignore) check initial ~made ~made_or =
+  (* The initial mocks are guesses: a mock that no longer compiles is taken
+     whole, one at a time; if the units themselves fail, all are. *)
   let rec go relaxed all =
     let strict n = (not all) && not (List.mem n relaxed) in
-    let mocks = Check.mocks check ~seed:strict ~outline:strict in
+    let mocks = initial strict in
     match Check.diagnose check mocks with
     | Passes ->
         log
-          (Printf.sprintf "starting from %d mocks (%s)" (List.length mocks)
+          (Printf.sprintf "starting from %d mock%s (%s)" (List.length mocks)
+             (if List.length mocks = 1 then "" else "s")
              (if all then "unpruned"
-              else if relaxed = [] then "seeded, outlined"
-              else "seeded, outlined, except " ^ String.concat ", " relaxed));
+              else if relaxed = [] then made
+              else made ^ ", except " ^ String.concat ", " relaxed));
         mocks
     | Mock_fails (n, _) when strict n ->
-        log ("taking " ^ n ^ " whole: its seeded or outlined mock fails");
+        log ("taking " ^ n ^ " whole: its " ^ made_or ^ " mock fails");
         go (n :: relaxed) all
     | _ when not all ->
-        log "taking every mock whole: the seeded or outlined ones fail";
+        log ("taking every mock whole: the " ^ made_or ^ " ones fail");
         go relaxed true
     | Mock_fails (_, why) | Unit_fails why ->
         raise
           (Check.Error
-             ("the unit does not compile the same way against mocks of its \
-               unpruned dependencies (please report it):\n" ^ why))
+             ((match Check.units check with
+                | [ _ ] ->
+                    "the unit does not compile the same way against mocks of \
+                     its"
+                | _ ->
+                    "the library's units do not compile the same way against \
+                     mocks of their")
+             ^ " unpruned dependencies (please report it):\n" ^ why))
   in
   go [] false
+
+let start ?log check =
+  relax ?log check ~made:"seeded, outlined" ~made_or:"seeded or outlined"
+    (fun strict -> Check.mocks check ~seed:strict ~outline:strict)
+
+let start_merged ?log check mocks =
+  relax ?log check ~made:"merged" ~made_or:"merged" (fun strict ->
+      (* A mock taken whole can mention units no merged mock does. *)
+      Check.complete check ~outline:strict
+        (List.map
+           (fun (m : Mock.t) ->
+             if strict m.name then m else Check.whole check m.name)
+           mocks))
 
 (* Items: a whole item, or one declaration of a group. *)
 type element = Item of int | Decl of int * int
@@ -180,8 +202,9 @@ let pass ~log check mocks =
     let sg = Mock.get path mock.signature in
     if path = [] then
       log
-        (Printf.sprintf "%s: %d items (%d checks so far)" name
+        (Printf.sprintf "%s: %d item%s (%d checks so far)" name
            (List.length (elements sg))
+           (if List.length (elements sg) = 1 then "" else "s")
            (Check.checks check));
     let kept =
       Ddmin.run

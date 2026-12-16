@@ -69,3 +69,12 @@ val set :
   Parsetree.signature ->
   Parsetree.signature
 (** [set path sub sg] replaces the signature of submodule [path]. *)
+
+val merge : t -> t -> t
+(** [merge a b], two mocks of the same unit: what either demands. An item of
+    either is kept, in the order of the real interface; a type declaration in
+    both keeps the definition and the manifest that either has (when both are
+    abstract, the variance and injectivity annotations that either has); a
+    module type, the definition if either has it; a submodule or functor result
+    in both is merged the same way. Reads the real [.cmi] again: the load path
+    must be initialised. *)

@@ -7,6 +7,7 @@ type t = {
   types : string list;
   module_uses : string list;
   imports : string list;
+  aliases : string list;
 }
 
 (* Two spellings that name the same thing are made one:
@@ -200,6 +201,28 @@ let iterator acc =
     open_declaration;
   }
 
+(* Item by item, each without an environment like any other fact: printing a
+   signature extends the environment after its first item, and the compiler
+   then rewrites [Mylib__B] as [Mylib.B] when the load path of this process
+   holds a [Mylib] (the alias module of a dune library, compiled before),
+   which differs between the reference and a check. A class is printed with
+   its ghost items. *)
+let print_signature sg =
+  let groups = List.of_seq (Signature_group.seq sg) in
+  List.concat_map
+    (fun (g : Signature_group.rec_group) ->
+      let items = Signature_group.rec_items g.group in
+      if
+        g.pre_ghosts = []
+        && List.for_all
+             (fun (i : Signature_group.sig_item) -> i.post_ghosts = [])
+             items
+      then List.map (fun (i : Signature_group.sig_item) -> [ i.src ]) items
+      else [ g.pre_ghosts @ List.concat_map Signature_group.flatten items ])
+    groups
+  |> List.map (print Printtyp.signature)
+  |> String.concat " "
+
 let read file =
   let cmt = Cmt_format.read_cmt file in
   let acc =
@@ -216,7 +239,7 @@ let read file =
         ("mli-sig:", sg.sig_type)
     | _ -> failwith (file ^ ": not the .cmt or .cmti of a unit")
   in
-  acc.facts <- (tag ^ print Printtyp.signature sg) :: acc.facts;
+  acc.facts <- (tag ^ print_signature sg) :: acc.facts;
   {
     fingerprint = List.sort compare acc.facts;
     used = List.sort_uniq compare acc.used;
@@ -226,6 +249,13 @@ let read file =
     imports =
       List.filter_map
         (fun (name, _) -> if name = cmt.cmt_modname then None else Some name)
+        cmt.cmt_imports
+      |> List.sort_uniq compare;
+    aliases =
+      (* An import without a CRC: [-no-alias-deps] did not load it. *)
+      List.filter_map
+        (fun (name, crc) ->
+          if name = cmt.cmt_modname || crc <> None then None else Some name)
         cmt.cmt_imports
       |> List.sort_uniq compare;
   }
@@ -240,4 +270,12 @@ let union a b =
     types = merge a.types b.types;
     module_uses = merge a.module_uses b.module_uses;
     imports = merge a.imports b.imports;
+    aliases =
+      (* Loaded by one of the two is not only aliased. *)
+      List.filter
+        (fun n ->
+          not
+            ((List.mem n a.imports && not (List.mem n a.aliases))
+            || (List.mem n b.imports && not (List.mem n b.aliases))))
+        (merge a.aliases b.aliases);
   }

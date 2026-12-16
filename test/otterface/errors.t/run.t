@@ -28,6 +28,31 @@
   otterface: error: cannot find the compiler no-such-ocamlc in PATH
   [1]
 
+Several commands make a library: each compiles another unit, with the same
+compiler.
+
+  $ printf 'let y = 2\n' > baz.ml
+  $ otterface -- ocamlc -c foo.ml --
+  otterface: error: an empty command between --
+  [1]
+  $ otterface -- ocamlc -c foo.ml -- ocamlc -c -o foo.cmo foo.ml
+  otterface: error: two commands compile the unit Foo
+  [1]
+  $ otterface -- ocamlc -c foo.ml -- ocamlc.byte -c baz.ml 2>&1 | sed 's|/[^ ]*/||g'
+  otterface: error: the commands run different compilers: ocamlc and ocamlc.byte
+
+The commands of a library must see the same interface of each unit.
+
+  $ mkdir a b
+  $ printf 'val x : int\n' > a/ext.mli
+  $ printf 'val x : int\nval y : int\n' > b/ext.mli
+  $ ocamlc -c a/ext.mli && ocamlc -c b/ext.mli
+  $ printf 'let u = Ext.x\n' > u1.ml
+  $ printf 'let v = Ext.x\n' > u2.ml
+  $ otterface -- ocamlc -c -I a u1.ml -- ocamlc -c -I b u2.ml
+  otterface: error: the commands see two interfaces of Ext: a/ext.cmi and b/ext.cmi
+  [1]
+
 The command must succeed.
 
   $ printf 'let x = Missing.x\n' > bad.ml

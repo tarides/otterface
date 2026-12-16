@@ -9,12 +9,12 @@ checks; it is written for AI coding agents but serves people too.
 ```sh
 opam exec -- dune build
 opam exec -- dune runtest
-opam exec -- dune build @selftest        # a few minutes
-opam exec -- dune build @selftest-full   # about half an hour
+opam exec -- dune build @selftest        # about five minutes
+opam exec -- dune build @selftest-full   # about an hour
 ```
 
 The tests (`test/mockerface/*.t`, `test/otterface/*.t`, `test/ddmin`,
-`test/mockdir`) include two checks over the whole standard library: every
+`test/mockdir`, `test/merge`) include two checks over the whole standard library: every
 Stdlib interface prints to source that recompiles identically, and failing
 stubs for every Stdlib interface compile.
 
@@ -23,8 +23,11 @@ mockerface on itself and on its dependencies (compiler-libs.common,
 cmdliner, unix: 134 interfaces). Their stubs compile, mockerface's own
 sources type-check against the mocks alone, and it links against the stubs.
 Then otterface runs on three of its own units, compiled as dune does, and
-each unit must compile against mockerface's mocks of its outerface alone.
-`dune build @selftest-full` does the same for all 16 units.
+each unit must compile against mockerface's mocks of its outerface alone;
+then on the same three units and their library's alias module as a
+library, which must build against the mocks of its outerface alone.
+`dune build @selftest-full` does the same for all 16 units, and for each
+library of `lib/`.
 
 ## Switch and formatting
 

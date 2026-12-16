@@ -14,18 +14,46 @@ val create : Command.t -> mode -> work:string -> t
     [.cmt] and [.cmti]: the reference. Raises [Error] with the compiler's output
     if it fails. *)
 
-val reference : t -> Walk.t
+val library : t list -> work:string -> t
+(** [library checks ~work]: the check of a library made of the units of [checks]
+    (made by {!create}, whose references it reuses). A check compiles the mocks,
+    then every unit in build order against the mocks and the units before it,
+    and compares each unit's fingerprint with its reference. The library's units
+    are never mocked. The checks must be of different units, with the same
+    compiler. Raises [Otterface_sig.Deps.Cycle] when the units import each other
+    in a cycle. *)
+
+val units : t -> string list
+(** The units checked, in build order. *)
+
+val used : t -> (string * string) list
+(** The {!Walk.used} of every unit. *)
+
+val whole : t -> string -> Mock.t
+(** [whole t name]: the unpruned mock of [name], from its real [.cmi] on the
+    commands' load path. *)
+
+val merge : t -> Mock.t list -> Mock.t list
+(** [merge t mocks]: one mock per unit of [mocks], merged ({!Mock.merge}),
+    except the units of [t]; sorted by name. Raises [Error] when two mocks of
+    one unit come from different interfaces. *)
+
+val complete : t -> outline:(string -> bool) -> Mock.t list -> Mock.t list
+(** [complete t ~outline mocks]: [mocks] and the units they mention, until none
+    is missing, except the real units of the mode and the units of [t]; an added
+    unit for which [outline] holds starts as {!Mock.outline}, any other whole.
+*)
 
 val mocks :
   t -> seed:(string -> bool) -> outline:(string -> bool) -> Mock.t list
-(** The mocks to start from: one per imported interface, except the real ones of
-    the mode, then the units these mention, until none is missing. An imported
-    unit for which [seed] holds, that the unit does not use as a module
-    expression, and that is not one of the compiler's support units
-    ([Camlinternal*], whose values translation looks up by name), is seeded
-    ({!Mock.seed}): it keeps the values and exceptions the unit names, and the
-    types named by the unit or by what is kept. A unit only the mocks mention,
-    for which [outline] holds, starts as {!Mock.outline}. *)
+(** The mocks to start from, for a check of one unit: one per imported
+    interface, except the real ones of the mode, then the units these mention,
+    until none is missing. An imported unit for which [seed] holds, that the
+    unit does not use as a module expression, and that is not one of the
+    compiler's support units ([Camlinternal*], whose values translation looks up
+    by name), is seeded ({!Mock.seed}): it keeps the values and exceptions the
+    unit names, and the types named by the unit or by what is kept. A unit only
+    the mocks mention, for which [outline] holds, starts as {!Mock.outline}. *)
 
 type outcome =
   | Passes
@@ -44,8 +72,9 @@ val order : t -> Mock.t list -> Mock.t list
 
 val check : t -> Mock.t list -> bool
 (** Compiles the mocks, checks that each real interface matches its mock (only
-    for the mocks recompiled), compiles the unit against the mocks alone, and
-    compares its {!Walk.fingerprint} with the reference's. Memoized. *)
+    for the mocks recompiled), compiles the unit (each unit of a library, in
+    build order) against the mocks alone, and compares its {!Walk.fingerprint}
+    with the reference's. Memoized. *)
 
 val checks : t -> int
 (** The number of checks run (memoized ones excluded). *)

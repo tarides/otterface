@@ -7,6 +7,14 @@ val start : ?log:(string -> unit) -> Check.t -> Mock.t list
     all are taken whole if the unit fails. Raises [Check.Error] when even the
     unpruned mocks fail the check. *)
 
+val start_merged :
+  ?log:(string -> unit) -> Check.t -> Mock.t list -> Mock.t list
+(** [start_merged check mocks]: [mocks] (see {!Check.merge}), except those that
+    then fail to compile, which are taken whole ({!Check.whole}); all are taken
+    whole if the units fail. The units a whole mock mentions are added
+    ({!Check.complete}). Raises [Check.Error] when even the unpruned mocks fail
+    the check. *)
+
 val run : ?log:(string -> unit) -> Check.t -> Mock.t list -> Mock.t list
 (** [run check mocks] shrinks [mocks], which pass [check], until no single
     operation applies: removing a module; removing an item (each declaration of

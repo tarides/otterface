@@ -239,3 +239,151 @@ let type_names m =
   let it = { super with typ; with_constraint } in
   it.signature it m.signature;
   List.sort_uniq compare !names
+
+(* Merging two mocks of one unit. A .cmi holds at most one item of each kind
+   and name in a signature (a shadowed value is dropped), so an item is known
+   by its kind and name; a declaration of a group by its own name. *)
+type key =
+  | Value of string
+  | Type of string
+  | Exception of string
+  | Extension of string list
+  | Module of string
+  | Modtype of string
+  | Class of string
+  | Class_type of string
+
+let keys item =
+  match item.psig_desc with
+  | Psig_value vd -> [ Value vd.pval_name.txt ]
+  | Psig_type (_, ds) | Psig_typesubst ds ->
+      List.map (fun d -> Type d.ptype_name.txt) ds
+  | Psig_exception te -> [ Exception te.ptyexn_constructor.pext_name.txt ]
+  | Psig_typext te ->
+      [ Extension (List.map (fun c -> c.pext_name.txt) te.ptyext_constructors) ]
+  | Psig_module { pmd_name = { txt = Some n; _ }; _ }
+  | Psig_modsubst { pms_name = { txt = n; _ }; _ } ->
+      [ Module n ]
+  | Psig_recmodule mds ->
+      List.filter_map
+        (fun md -> Option.map (fun n -> Module n) md.pmd_name.txt)
+        mds
+  | Psig_modtype mtd | Psig_modtypesubst mtd -> [ Modtype mtd.pmtd_name.txt ]
+  | Psig_class cds -> List.map (fun cd -> Class cd.pci_name.txt) cds
+  | Psig_class_type cds -> List.map (fun cd -> Class_type cd.pci_name.txt) cds
+  | Psig_module { pmd_name = { txt = None; _ }; _ }
+  | Psig_open _ | Psig_include _ | Psig_attribute _ | Psig_extension _ ->
+      []
+
+let merge_decl a b =
+  let abstract d = d.ptype_kind = Ptype_abstract && d.ptype_manifest = None in
+  match (abstract a, abstract b) with
+  | true, true ->
+      (* Both abstract: an annotation kept by either is needed. *)
+      let params =
+        List.map2
+          (fun (ty, (va, ia)) (_, (vb, ib)) ->
+            ( ty,
+              ( (if va <> Asttypes.NoVariance then va else vb),
+                if ia <> Asttypes.NoInjectivity then ia else ib ) ))
+          a.ptype_params b.ptype_params
+      in
+      { a with ptype_params = params }
+  | false, true -> a
+  | true, false -> b
+  | false, false ->
+      (* Both concrete: the definition of one, the manifest of the other
+         ([type t = X.u = A] pruned two ways). *)
+      let base = if a.ptype_kind <> Ptype_abstract then a else b in
+      let manifest =
+        match a.ptype_manifest with
+        | Some _ as m -> m
+        | None -> b.ptype_manifest
+      in
+      { base with ptype_manifest = manifest }
+
+let rec merge_signature skeleton a b =
+  let index sg =
+    List.concat_map (fun item -> List.map (fun k -> (k, item)) (keys item)) sg
+  in
+  let ia = index a and ib = index b and is = index skeleton in
+  List.iter
+    (fun (k, _) ->
+      if not (List.mem_assoc k is) then
+        invalid_arg "Mock.merge: an item is not in the real interface")
+    (ia @ ib);
+  let find k = (List.assoc_opt k ia, List.assoc_opt k ib) in
+  List.filter_map
+    (fun item ->
+      match item.psig_desc with
+      | Psig_attribute _ -> Some item
+      | Psig_type (rf, ds) -> (
+          let decl d =
+            let k = Type d.ptype_name.txt in
+            let get = function
+              | Some { psig_desc = Psig_type (_, ds); _ } ->
+                  List.find_opt
+                    (fun d' -> d'.ptype_name.txt = d.ptype_name.txt)
+                    ds
+              | _ -> None
+            in
+            let a, b = find k in
+            match (get a, get b) with
+            | Some a, Some b -> Some (merge_decl a b)
+            | (Some _ as d), None | None, (Some _ as d) -> d
+            | None, None -> None
+          in
+          match List.filter_map decl ds with
+          | [] -> None
+          | ds -> Some { item with psig_desc = Psig_type (rf, ds) })
+      | Psig_recmodule mds -> (
+          let decl md =
+            match md.pmd_name.txt with
+            | None -> None
+            | Some n -> (
+                let get = function
+                  | Some { psig_desc = Psig_recmodule mds; _ } ->
+                      List.find_opt (fun md' -> md'.pmd_name.txt = Some n) mds
+                  | _ -> None
+                in
+                let a, b = find (Module n) in
+                match get a with Some _ as md -> md | None -> get b)
+          in
+          match List.filter_map decl mds with
+          | [] -> None
+          | mds -> Some { item with psig_desc = Psig_recmodule mds })
+      | _ -> (
+          match keys item with
+          | [] -> None
+          | k :: _ -> (
+              match find k with
+              | None, None -> None
+              | Some a, None -> Some a
+              | None, Some b -> Some b
+              | Some a, Some b -> Some (merge_item item a b))))
+    skeleton
+
+and merge_item skeleton a b =
+  match (skeleton.psig_desc, a.psig_desc, b.psig_desc) with
+  | Psig_module s, Psig_module ma, Psig_module mb
+    when descends s.pmd_type && descends ma.pmd_type && descends mb.pmd_type ->
+      let sg =
+        merge_signature (signature_in s.pmd_type) (signature_in ma.pmd_type)
+          (signature_in mb.pmd_type)
+      in
+      {
+        a with
+        psig_desc =
+          Psig_module
+            { ma with pmd_type = functor_result (fun _ -> sg) ma.pmd_type };
+      }
+  | ( _,
+      Psig_modtype { pmtd_type = None; _ },
+      Psig_modtype { pmtd_type = Some _; _ } ) ->
+      b
+  | _ -> a
+
+let merge a b =
+  if a.name <> b.name then invalid_arg "Mock.merge: two different units";
+  let skeleton = (load a.cmi).signature in
+  with_signature a (merge_signature skeleton a.signature b.signature)
