@@ -2,6 +2,12 @@
 
 Completed work, most recent first.
 
+## 2026-12-15: Cram tests out of GitHub's language statistics
+
+GitHub's linguist counted the cram tests (`*.t`) as Raku and reported
+about a fifth of the repository in that language. `.gitattributes` now
+marks `*.t` as not detectable, so the statistics show the OCaml code.
+
 ## 2026-12-15: README split into manuals
 
 README.md is now a front page (what the tools are, install, a quick
