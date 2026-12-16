@@ -217,8 +217,9 @@ Rules, each from a real failure:
   whenever this process's load path holds a `Mylib`, which differs between
   the reference and a check;
 - an import without a CRC (`Walk.aliases`) is a module alias that
-  `-no-alias-deps` never loaded: its mock starts outlined, since a dune
-  alias module's siblings can mention units its own command cannot see;
+  `-no-alias-deps` never loaded: it is not mocked, since nothing in it
+  reached the unit, a dune alias module's siblings can mention units its own
+  command cannot see, and dune compiles the alias module before them;
 - the fingerprint prints types on one line and reads `Stdlib__X` as `X`
   (`Walk.normalize`): the mock of compiler-libs' `Misc`, which shadows
   `Stdlib` with a submodule, must spell `Stdlib__Digest.t` what the real

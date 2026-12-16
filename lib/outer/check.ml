@@ -236,9 +236,9 @@ let used t = List.concat_map (fun u -> u.reference.used) t.units
 let checks t = t.checks
 let real_load_path t = Mockdir.init_load_path (includes t.units)
 
-let whole t name =
+let whole t (m : Mock.t) =
   real_load_path t;
-  Mock.load (find_cmi name)
+  Mock.load m.cmi
 
 let merge t mocks =
   real_load_path t;
@@ -309,7 +309,11 @@ let mocks t ~seed ~outline =
     | exception Not_found -> false
   in
   let loaded =
-    List.filter (fun n -> not (List.mem n real)) r.imports
+    (* An import without a CRC was never read ([-no-alias-deps]): nothing in
+       it can matter to the unit, and its own command may not even see it. *)
+    List.filter
+      (fun n -> (not (List.mem n real)) && not (List.mem n r.aliases))
+      r.imports
     @ List.filter
         (fun n ->
           (not (List.mem n real)) && (not (List.mem n r.imports)) && available n)
@@ -322,10 +326,7 @@ let mocks t ~seed ~outline =
   let seeded types =
     List.map
       (fun (m : Mock.t) ->
-        if seed m.name && List.mem m.name r.aliases then
-          (* Only aliased: its interface was never read. *)
-          Mock.outline m
-        else if
+        if
           (* The compiler's support units ([CamlinternalLazy],
              [CamlinternalOO], ...) hold values it looks up by name. *)
           seed m.name

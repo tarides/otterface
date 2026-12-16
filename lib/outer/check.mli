@@ -29,9 +29,10 @@ val units : t -> string list
 val used : t -> (string * string) list
 (** The {!Walk.used} of every unit. *)
 
-val whole : t -> string -> Mock.t
-(** [whole t name]: the unpruned mock of [name], from its real [.cmi] on the
-    commands' load path. *)
+val whole : t -> Mock.t -> Mock.t
+(** [whole t m]: [m] unpruned, from the real [.cmi] it was printed from (not the
+    first of that name on the commands' load path, which another command may not
+    see). *)
 
 val merge : t -> Mock.t list -> Mock.t list
 (** [merge t mocks]: one mock per unit of [mocks], merged ({!Mock.merge}),
@@ -47,13 +48,15 @@ val complete : t -> outline:(string -> bool) -> Mock.t list -> Mock.t list
 val mocks :
   t -> seed:(string -> bool) -> outline:(string -> bool) -> Mock.t list
 (** The mocks to start from, for a check of one unit: one per imported
-    interface, except the real ones of the mode, then the units these mention,
-    until none is missing. An imported unit for which [seed] holds, that the
-    unit does not use as a module expression, and that is not one of the
-    compiler's support units ([Camlinternal*], whose values translation looks up
-    by name), is seeded ({!Mock.seed}): it keeps the values and exceptions the
-    unit names, and the types named by the unit or by what is kept. A unit only
-    the mocks mention, for which [outline] holds, starts as {!Mock.outline}. *)
+    interface, except the real ones of the mode and the imports without a CRC
+    ({!Walk.t.aliases}, which the unit never read), then the units these
+    mention, until none is missing. An imported unit for which [seed] holds,
+    that the unit does not use as a module expression, and that is not one of
+    the compiler's support units ([Camlinternal*], whose values translation
+    looks up by name), is seeded ({!Mock.seed}): it keeps the values and
+    exceptions the unit names, and the types named by the unit or by what is
+    kept. A unit only the mocks mention, for which [outline] holds, starts as
+    {!Mock.outline}. *)
 
 type outcome =
   | Passes

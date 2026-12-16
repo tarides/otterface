@@ -28,13 +28,15 @@ promises of a unit's: sound, faithful, 1-minimal. `test/merge` and
 minutes and about 45 minutes.
 
 Two faults kept otterface from inferring a dune alias module (tested in
-`library.t`): the
-fingerprint printed the unit's signature in an environment that grew item
-by item, so the compiler rewrote `Mylib__B` as `Mylib.B` depending on this
-process's load path, and the alias module never matched its reference; and
-the units an alias module only aliases (imports without a CRC) were mocked
-whole, needing units its own command cannot see. The signature is now
-printed item by item, and such units start outlined.
+`library.t`): the fingerprint printed the unit's signature in an
+environment that grew item by item, so the compiler rewrote `Mylib__B` as
+`Mylib.B` depending on this process's load path, and the alias module never
+matched its reference; and the units an alias module only aliases (imports
+without a CRC) were mocked, needing their interfaces, which dune has not
+compiled yet, and the units these mention, which the alias module's command
+cannot see. The signature is now printed item by item, and such units are
+no longer mocked. An outerface with nothing in it is now an empty file, as
+an empty `.mli` would be, rather than a blank line.
 
 ## 2026-12-15: Cram tests out of GitHub's language statistics
 

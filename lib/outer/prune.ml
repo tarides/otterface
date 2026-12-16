@@ -47,7 +47,7 @@ let start_merged ?log check mocks =
       Check.complete check ~outline:strict
         (List.map
            (fun (m : Mock.t) ->
-             if strict m.name then m else Check.whole check m.name)
+             if strict m.name then m else Check.whole check m)
            mocks))
 
 (* Items: a whole item, or one declaration of a group. *)

@@ -14,9 +14,9 @@ opam exec -- dune build @selftest-full   # about 45 minutes
 ```
 
 The tests (`test/mockerface/*.t`, `test/otterface/*.t`, `test/ddmin`,
-`test/mockdir`, `test/merge`) include two checks over the whole standard library: every
-Stdlib interface prints to source that recompiles identically, and failing
-stubs for every Stdlib interface compile.
+`test/mockdir`, `test/merge`) include two checks over the whole standard
+library: every Stdlib interface prints to source that recompiles
+identically, and failing stubs for every Stdlib interface compile.
 
 `dune build @selftest` (not part of `runtest`) runs `test/self/run.sh`:
 mockerface on itself and on its dependencies (compiler-libs.common,
