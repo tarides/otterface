@@ -25,7 +25,7 @@ against the mocks (`Check.library`), so a library's `.mlo` keeps the
 promises of a unit's: sound, faithful, 1-minimal. `test/merge` and
 `library.t` test it; `@selftest` runs it on three units of `lib/sig`,
 `@selftest-full` on each library of `lib/`, which takes them to about five
-minutes and about an hour.
+minutes and about 45 minutes.
 
 Two faults kept otterface from inferring a dune alias module (tested in
 `library.t`): the

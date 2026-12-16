@@ -10,7 +10,7 @@ checks; it is written for AI coding agents but serves people too.
 opam exec -- dune build
 opam exec -- dune runtest
 opam exec -- dune build @selftest        # about five minutes
-opam exec -- dune build @selftest-full   # about an hour
+opam exec -- dune build @selftest-full   # about 45 minutes
 ```
 
 The tests (`test/mockerface/*.t`, `test/otterface/*.t`, `test/ddmin`,

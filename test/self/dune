@@ -1,7 +1,7 @@
 ; mockerface and otterface on themselves and on their dependencies, not part
 ; of runtest. @selftest runs otterface on three units, alone and as a
 ; library (about five minutes); @selftest-full on every unit and on each
-; library of lib/ (about an hour).
+; library of lib/ (about 45 minutes).
 ;   opam exec -- dune build @selftest
 ;   opam exec -- dune build @selftest-full
 

@@ -28,7 +28,7 @@
 #   BUILD_ROOT  dune's build context (_build/default): compiled interfaces
 #               and copies of the sources of lib/ and bin/
 #   quick|full  how many units steps 5 and 6 cover (about five minutes, or
-#               about an hour)
+#               about 45 minutes)
 # Run it with: opam exec -- dune build @selftest (quick) or @selftest-full
 set -eu
 

@@ -54,7 +54,7 @@ opam exec -- dune runtest                              # all cram tests
 opam exec -- dune runtest test/mockerface/stubs.t     # one cram test
 opam exec -- dune promote                              # accept new cram output
 opam exec -- dune build @selftest                      # ~5 min, not in runtest
-opam exec -- dune build @selftest-full                 # ~1 h: every unit, library
+opam exec -- dune build @selftest-full                 # ~45 min: every unit, library
 opam exec -- dune exec -- mockerface --help
 opam exec -- dune exec -- otterface --help
 ```
