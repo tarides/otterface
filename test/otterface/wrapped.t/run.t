@@ -18,5 +18,6 @@ dependency.
   module Mylib : sig module Helper = Mylib__Helper end
   module Mylib__Helper : sig val greet : string -> string end
   $ mockerface user.mlo -o mocks
-  $ ocamlc -c -nocwd -I mocks -no-alias-deps -open Mylib -o mylib__User.cmo mylib__User.ml && echo sound
+  $ mkdir real && cp "$(ocamlc -where)/stdlib.cmi" "$(ocamlc -where)/camlinternalFormatBasics.cmi" real/
+  $ ocamlc -c -nostdlib -nocwd -I real -I mocks -no-alias-deps -open Mylib -o mylib__User.cmo mylib__User.ml && echo sound
   sound

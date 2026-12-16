@@ -14,7 +14,8 @@ List mentions Seq.t, which is Stdlib__Seq, so Stdlib__Seq comes first.
   > let n = match List.to_seq [ 1 ] () with Seq.Nil -> 0 | Seq.Cons _ -> 1
   > EOF
   $ mockerface foo.mlo -o mocks
-  $ ocamlc -c -I mocks foo.ml && echo sound
+  $ mkdir real && cp "$(ocamlc -where)/stdlib.cmi" "$(ocamlc -where)/camlinternalFormatBasics.cmi" real/
+  $ ocamlc -c -nostdlib -nocwd -I real -I mocks foo.ml && echo sound
   sound
 
 A dune-style wrapped library: the alias module and its members.

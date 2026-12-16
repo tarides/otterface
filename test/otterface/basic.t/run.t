@@ -39,7 +39,8 @@ fields the unit never uses are marked, not removed.
 The outerface is sound: the unit compiles against its mocks alone.
 
   $ mockerface foo.mlo -o mocks
-  $ ocamlc -c -nocwd -I mocks foo.ml && echo sound
+  $ mkdir real && cp "$(ocamlc -where)/stdlib.cmi" "$(ocamlc -where)/camlinternalFormatBasics.cmi" real/
+  $ ocamlc -c -nostdlib -nocwd -I real -I mocks foo.ml && echo sound
   sound
 
 -v reports progress on standard error.

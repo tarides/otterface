@@ -13,8 +13,9 @@ The unit's own interface makes demands too: here, Bar.t.
   module Bar : sig type t val make : int -> t end
   $ mockerface foo.mlo -o mocks
   $ mkdir out
-  $ ocamlc -c -nocwd -I mocks -o out/foo.cmi foo.mli
-  $ ocamlc -c -nocwd -I mocks -cmi-file out/foo.cmi -o out/foo.cmo foo.ml && echo sound
+  $ mkdir real && cp "$(ocamlc -where)/stdlib.cmi" "$(ocamlc -where)/camlinternalFormatBasics.cmi" real/
+  $ ocamlc -c -nostdlib -nocwd -I real -I mocks -o out/foo.cmi foo.mli
+  $ ocamlc -c -nostdlib -nocwd -I real -I mocks -cmi-file out/foo.cmi -o out/foo.cmo foo.ml && echo sound
   sound
 
 The interface is found next to the source, and -cmi-file in the command is

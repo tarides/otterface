@@ -169,6 +169,10 @@ outer=lib/outer/.otterface_outer.objs/byte
 cl="$stdlib/compiler-libs"
 flags="-strict-sequence -strict-formats -short-paths -no-alias-deps"
 mkdir mlo
+# Outerfaces are checked with only Stdlib itself real: a Stdlib__X missing
+# from the mocks must not be found in the standard library directory.
+mkdir real
+cp "$stdlib/stdlib.cmi" "$stdlib/camlinternalFormatBasics.cmi" real/
 # One unit: its source, object directory, alias module to open (or -), the
 # prefix of its object files, then its -I directories.
 outerface() { # src obj open prefix dir...
@@ -197,13 +201,13 @@ outerface() { # src obj open prefix dir...
   mkdir "out-$key"
   mli=$root/$(dirname "$src")/$base.mli
   if [ -f "$mli" ]; then
-    ocamlc -c -nocwd $flags -I "mocks-$key" $opens \
+    ocamlc -c -nostdlib -nocwd $flags -I real -I "mocks-$key" $opens \
       -o "out-$key/$unit.cmi" "$mli" || fail "step 5: $mli against its mocks"
     cmi="-cmi-file out-$key/$unit.cmi"
   else
     cmi=""
   fi
-  ocamlc -c -nocwd $flags -I "mocks-$key" $opens $cmi \
+  ocamlc -c -nostdlib -nocwd $flags -I real -I "mocks-$key" $opens $cmi \
     -o "out-$key/$unit.cmo" -impl "$root/$src" ||
     fail "step 5: $src against its mocks"
   echo "$src: $(grep -c '^module' "mlo/$key.mlo") modules," \
@@ -234,8 +238,6 @@ else
 fi
 
 echo "== 6. otterface on its own libraries ($scope), checked by mockerface"
-mkdir real
-cp "$stdlib/stdlib.cmi" "$stdlib/camlinternalFormatBasics.cmi" real/
 # A library: the commands of its alias module and of some of its units, as
 # dune runs them. Its outerface goes through mockerface, and the library
 # must build against those mocks alone: the alias module, then each unit in
@@ -263,8 +265,6 @@ library() { # alias-module obj prefix "sources" dir...
     { cat "mock-$lc.err"; fail "step 6: mockerface on the outerface of $open"; }
   out=out-$lc
   mkdir "$out"
-  # Only Stdlib itself real: a Stdlib__X missing from the mocks must not
-  # be found in the standard library directory.
   strict="-nostdlib -I real -I mocks-$lc"
   ocamlc -c -nocwd $alias_flags $strict -o "$out/$lc.cmo" \
     -impl "$root/$dir/$lc.ml-gen" || fail "step 6: $lc.ml-gen against its mocks"

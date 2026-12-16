@@ -18,14 +18,19 @@ the options.
 ```sh
 otterface -o foo.mlo -- ocamlc -c -I lib foo.ml
 mockerface foo.mlo -o mocks
-ocamlc -c -nocwd -I mocks foo.ml   # compiles = the outerface is sound
+mkdir real
+cp "$(ocamlc -where)/stdlib.cmi" "$(ocamlc -where)/camlinternalFormatBasics.cmi" real/
+ocamlc -c -nostdlib -nocwd -I real -I mocks foo.ml   # compiles = sound
 ```
 
 Check with the flags of the compile command, its `-I` directories replaced
-by the mocks. A unit with an interface: compile `foo.mli` against the mocks
-first (`ocamlc -c -nocwd -I mocks -o out/foo.cmi foo.mli`), then `foo.ml`
-with `-cmi-file out/foo.cmi`. (`-nocwd`: the compiler searches the current
-directory first, where the real `.cmi` files may be.)
+by the mocks, and only `Stdlib` itself real (`real/`, with `-nostdlib`):
+with the standard library directory on the load path, a `Stdlib__X` missing
+from the mocks would be found there. A unit with an interface: compile
+`foo.mli` against the mocks first (`ocamlc -c -nostdlib -nocwd -I real -I
+mocks -o out/foo.cmi foo.mli`), then `foo.ml` with `-cmi-file
+out/foo.cmi`. (`-nocwd`: the compiler searches the current directory
+first, where the real `.cmi` files may be.)
 
 ## A library's outerface
 
@@ -47,9 +52,7 @@ as the library builds against it with every name resolving as before.
 Check it by building the library against the mocks: the alias module
 first, then each unit after those it uses, with the flags of its command,
 its `-I` directories replaced by the mocks and by the directory the units
-are compiled into. Only `Stdlib` itself stays real: with the standard
-library directory on the load path, a `Stdlib__X` missing from the mocks
-would be found there.
+are compiled into, and only `Stdlib` itself real, as for a unit.
 
 ```sh
 mockerface mylib.mlo -o mocks

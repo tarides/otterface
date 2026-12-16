@@ -24,7 +24,9 @@ opam pin add otterface git+https://github.com/tarides/otterface.git
 ```sh
 otterface -o foo.mlo -- ocamlc -c -I lib foo.ml   # what foo.ml uses
 mockerface foo.mlo -o mocks                        # mocks of it
-ocamlc -c -nocwd -I mocks foo.ml                   # compiles: it is sound
+mkdir real                                         # only Stdlib real
+cp "$(ocamlc -where)/stdlib.cmi" "$(ocamlc -where)/camlinternalFormatBasics.cmi" real/
+ocamlc -c -nostdlib -nocwd -I real -I mocks foo.ml # compiles: it is sound
 ```
 
 ## Contributing

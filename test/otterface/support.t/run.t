@@ -19,5 +19,6 @@ modules that call each other. They are mocked when the unit needs them.
   module Stdlib__Obj : sig type t end
   module CamlinternalMod :
   $ mockerface foo.mlo -o mocks
-  $ ocamlc -c -nocwd -I mocks foo.ml && echo compiles
+  $ mkdir real && cp "$(ocamlc -where)/stdlib.cmi" "$(ocamlc -where)/camlinternalFormatBasics.cmi" real/
+  $ ocamlc -c -nostdlib -nocwd -I real -I mocks foo.ml && echo compiles
   compiles

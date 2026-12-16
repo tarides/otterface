@@ -13,7 +13,8 @@ Stdlib__X module the unit imports is mocked.
   module Stdlib__Printf :
   sig val printf : ('a, out_channel, unit) format -> 'a end
   $ mockerface foo.mlo -o mocks
-  $ ocamlc -c -nocwd -I mocks foo.ml && echo sound
+  $ mkdir real && cp "$(ocamlc -where)/stdlib.cmi" "$(ocamlc -where)/camlinternalFormatBasics.cmi" real/
+  $ ocamlc -c -nostdlib -nocwd -I real -I mocks foo.ml && echo sound
   sound
 
 --mock-stdlib mocks them too; the check then runs with -nostdlib.

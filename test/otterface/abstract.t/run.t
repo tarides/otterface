@@ -35,5 +35,6 @@ definition, seeded, and pruned away.
                      | A 
                      | B  end
   $ mockerface match.mlo -o mocks
-  $ ocamlc -c -nocwd -I mocks match.ml && echo sound
+  $ mkdir real && cp "$(ocamlc -where)/stdlib.cmi" "$(ocamlc -where)/camlinternalFormatBasics.cmi" real/
+  $ ocamlc -c -nostdlib -nocwd -I real -I mocks match.ml && echo sound
   sound

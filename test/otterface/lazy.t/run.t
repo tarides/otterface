@@ -15,5 +15,6 @@ needs CamlinternalLazy.force_lazy_block, which no source names.
     external force : 'a t -> 'a = "%lazy_force"
   end
   $ mockerface foo.mlo -o mocks
-  $ ocamlc -c -nocwd -I mocks foo.ml && echo compiles
+  $ mkdir real && cp "$(ocamlc -where)/stdlib.cmi" "$(ocamlc -where)/camlinternalFormatBasics.cmi" real/
+  $ ocamlc -c -nostdlib -nocwd -I real -I mocks foo.ml && echo compiles
   compiles

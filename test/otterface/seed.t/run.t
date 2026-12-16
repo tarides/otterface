@@ -19,5 +19,6 @@ Hashtbl.Make, which needs T.equal and T.hash.
   $ cat foo.mlo
   module Bar : sig type 'a tbl val make : unit -> int tbl end
   $ mockerface foo.mlo -o mocks
-  $ ocamlc -c -nocwd -I mocks foo.ml && echo sound
+  $ mkdir real && cp "$(ocamlc -where)/stdlib.cmi" "$(ocamlc -where)/camlinternalFormatBasics.cmi" real/
+  $ ocamlc -c -nostdlib -nocwd -I real -I mocks foo.ml && echo sound
   sound

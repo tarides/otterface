@@ -2,6 +2,17 @@
 
 Completed work, most recent first.
 
+## 2026-12-16: Strict soundness checks
+
+The check that an outerface is sound, as the manual and README gave it and
+as step 5 of the self-test and the otterface cram tests ran it, compiled
+the unit with the standard library directory on the load path: a
+`Stdlib__X` missing from the mocks was found there, and the check passed
+(removing `Stdlib__List` from an outerface still compiled). The check now
+runs with `-nostdlib` and a directory holding only `stdlib.cmi` and
+`camlinternalFormatBasics.cmi`, as otterface's own checks do; every test
+still passes.
+
 ## 2026-12-16: Library outerfaces
 
 `otterface -- CMD1 -- CMD2 ...` infers the outerface of a library from the
