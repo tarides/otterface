@@ -69,3 +69,27 @@ A .mli must be named after a module.
   $ mockerface a.b.mli -o out
   mockerface: error: a.b.mli: "A.b" is not a valid module name
   [1]
+
+--stubs and --hooks are exclusive. Hooks are refused for the units they
+need themselves, and for mockerface's own names.
+
+  $ mockerface --stubs --hooks a.mli -o out
+  Usage: mockerface [--help] [OPTION]… INPUT…
+  mockerface: --stubs and --hooks cannot be given together
+  [124]
+  $ cp "$(ocamlc -where)/stdlib.cmi" .
+  $ mockerface --hooks stdlib.cmi -o out
+  mockerface: error: Stdlib (stdlib.cmi) cannot be given hooks: the hooks depend on it
+  [1]
+  $ printf 'val n : int\n' > mockerface_runtime.mli
+  $ mockerface --hooks mockerface_runtime.mli -o out
+  mockerface: error: Mockerface_runtime (mockerface_runtime.mli) cannot be given hooks: the name is mockerface's own
+  [1]
+  $ printf 'val n : int\n' > mockerface_hooks__A.mli
+  $ mockerface --hooks mockerface_hooks__A.mli -o out
+  mockerface: error: Mockerface_hooks__A (mockerface_hooks__A.mli) cannot be given hooks: the name is mockerface's own
+  [1]
+  $ printf 'module Mockerface_runtime : sig val x : int end\n' > sub.mli
+  $ mockerface --hooks sub.mli -o out
+  mockerface: error: Sub.Mockerface_runtime: the name is mockerface's own
+  [1]

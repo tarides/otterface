@@ -36,6 +36,9 @@ type raising = {
       (** The functor whose application evaluates it, if any. *)
 }
 
+val message : unit:string -> raising -> string
+(** [message ~unit v]: the warning for [v], a value of unit [unit]. *)
+
 type t = {
   text : string;  (** The [.ml] text. *)
   raising : raising list;  (** The values bound to [assert false]. *)
@@ -46,3 +49,41 @@ val structure : Env.t -> name:string -> Types.signature -> t
     [env] (which does not contain [sg] yet). Raises [Unsupported] for classes
     and for recursive modules holding more than functions, and
     [Otterface_sig.Printer.Unprintable] for types with no source form. *)
+
+(** {1 Parts reused by {!Hooks}} *)
+
+(** The representation given to an abstract type defined here: a constant
+    constructor [Mock_<name>], or [Mock_<name> of int [@@unboxed]]. *)
+type repr = Constant | Int
+
+val transform :
+  ?repr:repr -> Env.t -> Types.signature_item -> Types.signature_item
+(** [transform env item]: [item] as its implementation declares it: abstract
+    types defined here get a representation ([Constant] by default) and types
+    defined here lose [private], also inside submodules. *)
+
+val value_binding :
+  Env.t -> string -> Types.type_expr -> Dummy.value option -> string
+(** [value_binding env name ty dummy]: the [let] of the stub of the value
+    [name : ty], [dummy] (from {!Dummy.value}) or [assert false] when there is
+    none, annotated with [ty] when the dummy needs it (mutable state, a
+    polymorphic parameter). *)
+
+val is_row : Env.t -> Types.type_expr -> bool
+(** Whether the type is a polymorphic variant or an object type: a private one
+    is a private row type, which keeps its definition. *)
+
+val module_ :
+  Env.t ->
+  path:string ->
+  Types.module_type ->
+  string * Types.module_type * raising list
+(** [module_ env ~path mty]: a module expression of failing stubs implementing
+    [mty], the type of the module [path] (e.g. [Bar.Make]), the module type it
+    actually has, and its values bound to [assert false]. Raises as
+    {!structure}. *)
+
+val rec_modules : Env.t -> prefix:string -> Types.signature_item list -> string
+(** [rec_modules env ~prefix items]: the [module rec] implementing the recursive
+    group [items], whose path is [prefix] (e.g. [Bar.]). Raises [Unsupported]
+    unless the group holds only functions (and types, module types, aliases). *)

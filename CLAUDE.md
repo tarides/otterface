@@ -9,8 +9,9 @@ otterface. Machine- or person-specific notes go in `CLAUDE.local.md`
 Two tools. **otterface** infers the *outerface* of an OCaml compilation unit
 (a minimized `.mlo` signature of what it uses from other modules).
 **mockerface** turns signatures (`.mlo` / `.mli` / `.cmi`) into mock
-modules, either type-check-only (`.mli` + `.cmi`) or, with `--stubs`, failing
-stubs (`.ml` + `.cmo`). README.md is the front page; `doc/otterface.md` and
+modules, either type-check-only (`.mli` + `.cmi`), or with `--stubs` failing
+stubs (`.ml` + `.cmo`), or with `--hooks` implementations that a test
+configures and that record their calls. README.md is the front page; `doc/otterface.md` and
 `doc/mockerface.md` state each tool's user-facing behaviour and promises;
 CONTRIBUTING.md covers building and testing.
 
@@ -64,12 +65,13 @@ Formatting uses ocamlformat 0.30.0 (`.ocamlformat`), which is not a
 dependency. Run `dune fmt` from a switch that has it, e.g.
 `opam exec --switch=<that switch> -- dune fmt`.
 
-`runtest` includes `test/self/mockerface.sh` (about 20 s): mockerface on
+`runtest` includes `test/self/mockerface.sh` (about 35 s): mockerface on
 the tools' own interfaces and on their dependencies (compiler-libs.common
 and unix, closed; cmdliner); those mocks print again identically and are
 equivalent to their real interfaces (`test/faithful`); both tools' sources
-type-check against them and link against the stubs. Its output, with the
-values with no dummy counted by module, is compared with
+type-check against them and link against the stubs; hooks of the same
+dependencies compile. Its output, with the values with no dummy counted by
+module and the items with no hook by reason, is compared with
 `test/self/mockerface.expected`.
 
 `@selftest` and `@selftest-full` run `test/self/otterface.sh`, with the
@@ -108,6 +110,12 @@ Pipeline (`bin/mockerface/main.ml`):
 4. Level 2 (`--stubs`): each `x.cmi` is read back, an `Env` is built from the
    load path, `Stubs.structure` (lib/mock) walks the `Types.signature` and
    writes `x.ml`, which is compiled against `x.cmi`.
+5. Hooks (`--hooks`): `mockerface_runtime.ml` (`Runtime`, lib/mock) is
+   written and compiled unless a `mockerface_runtime.cmi` is found on
+   `out :: includes` (out without the previous run's files); a found one is
+   checked against `Runtime.expected_crc` before anything is written. Then
+   for each unit `Hooks.generate` gives the companion
+   `mockerface_hooks__X.ml` and `x.ml`, compiled in that order.
 
 ### Printer (lib/sig/printer.ml)
 
@@ -156,6 +164,45 @@ value no stub can build; fails at the first call to a stub) is stated in
 in sync, along with the counts of values with no dummy that
 `doc/mockerface.md` quotes (from `stdlib-stubs.t` and
 `test/self/mockerface.expected`).
+
+### Hooks (lib/mock/hooks.ml, lib/mock/runtime.ml)
+
+The design is in the design document's "Hooks" section. The rules,
+each from a real failure:
+
+- the companion owns the types (abstract ones get `Mock_t of int
+  [@@unboxed]`, which keeps `[@@immediate]` types immediate); a companion
+  naming `Bar.t` would see `bar.cmi`'s abstract type and `bar.ml` would stop
+  matching `bar.mli`;
+- the wrappers of functions and every stub live in the companion, and `bar.ml`
+  re-exports them; a submodule is an alias of the companion's unless it holds
+  values a fixture must set, and even then when a type applies it to a
+  functor: `F(X).t` is a different type when Bar's `X` is a `struct` of its
+  own;
+- a hook avoids every module name of its signature (a structure cannot hold
+  two modules of one name) and every module a printed path goes through
+  (`val format` would hide `Format`); a submodule applied to a functor is
+  found in the printed text, after an identifier or a `)` (`F(X)(Y).t`);
+- generated code names only `Mockerface_runtime.*`, the hook's own items and
+  the unit's types: a unit may define `ref`, `Some` or `raise`; a type that
+  prints with a `/` (the predefined `option` of an optional argument, in a
+  unit that defines its own `option`) has no source form there, and its
+  function gets no hook; no hook or submodule may be named
+  `Mockerface_runtime`;
+- a function whose type names `call` (or `behaviour`) unqualified gets no
+  hook: the GADT `call` of a polymorphic function cannot be `nonrec`;
+- the behaviour of a polymorphic function quantifies every variable, row
+  variables included (`Tpoly` over `Ctype.free_variables`): an anonymous row
+  variable in a polymorphic field is unbound;
+- the runtime is compiled with `-no-keep-locs` and without `-open` or `-I`:
+  with locations, its digest depends on how the directory was spelled.
+
+`test/mockerface/hooks.t` covers the hooks, `hooks-runtime.t` the shared
+runtime, `hooks-dune.t` the dune recipe of `doc/mockerface.md` (dune run
+inside the cram test), `stdlib-hooks.t` every Stdlib interface, and step 2d
+of `test/self/mockerface.sh` compiler-libs.common, unix and cmdliner. The
+promise of `--hooks` is stated in `doc/mockerface.md`,
+`lib/mock/hooks.mli` and the `--hooks` help: keep them in sync.
 
 ## otterface (lib/outer, bin/otterface)
 

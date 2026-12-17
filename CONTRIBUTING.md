@@ -18,8 +18,8 @@ opam exec -- dune build @selftest-full   # about 50 minutes
 `test/merge`, `test/self/mockerface.sh`) include checks over whole
 libraries: every Stdlib interface, and every interface of
 compiler-libs.common and unix, prints to source that recompiles and prints
-again identically, equivalent to the real interface; failing stubs for each
-compile. mockerface also runs on the tools' own interfaces and on cmdliner,
+again identically, equivalent to the real interface; failing stubs and
+hooks for each compile. mockerface also runs on the tools' own interfaces and on cmdliner,
 and both tools' sources type-check against the mocks of their dependencies
 and link against the stubs.
 
@@ -29,7 +29,7 @@ every push and pull request without blocking a merge.
 of otterface's own units with its alias module, and on a two-unit library
 over compiler-libs' `Path` and `Ident`, with the commands dune runs; each
 library must build against mockerface's mocks of its outerface alone.
-`dune build @selftest-full` also runs otterface on each of the 17 units of
+`dune build @selftest-full` also runs otterface on each unit of
 `lib/` and `bin/`, each of which must compile against the mocks of its own
 outerface, and on each library of `lib/` whole.
 

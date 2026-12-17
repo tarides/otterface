@@ -10,6 +10,8 @@
 # 2b. Print those mocks again (level 1): the text is the same.
 # 2c. Each of those mocks and its real interface include each other
 #    (test/faithful).
+# 2d. Hooks of those interfaces compile; the items with no hook are counted
+#    by reason.
 # 3. Type-check the tools' own sources against those mocks only, with the
 #    real libraries off the load path: the mocks are faithful in what the
 #    tools use.
@@ -141,6 +143,24 @@ echo "== 2c. the mocks and their real interfaces include each other"
 "$faithful" -I "$cmdliner" cmdliner/*.cmi > faithful.out ||
   { cat faithful.out >&2; fail "step 2c: cmdliner"; }
 echo "$n_deps interfaces, and cmdliner's, equivalent to their mocks"
+
+echo "== 2d. hooks of the dependencies"
+hooks() { # dir mockerface-argument...
+  dir=$1
+  shift
+  "$mockerface" --hooks "$@" -o "$dir" 2> "$dir.warnings" ||
+    { cat "$dir.warnings" >&2; fail "mockerface --hooks into $dir"; }
+}
+hooks hooks $deps
+n=$(ls hooks/mockerface_hooks__*.cmo | wc -l)
+[ "$n" -eq "$n_deps" ] || fail "step 2d: $n hook modules of $n_deps interfaces"
+echo "compiler-libs.common and unix: $n_deps interfaces, hooks compiled"
+echo "items with no hook: $(grep -c 'no hook for' hooks.warnings || true), by reason:"
+sed -n 's/^mockerface: warning: no hook for .* (\([^()]*\)); it .*/\1/p' hooks.warnings |
+  sed 's/^\([^ ]*\) is applied to a functor.*/a module applied to a functor/' |
+  sort | uniq -c
+hooks hooks-cmdliner $cmdliner_cmis
+echo "cmdliner: hooks compiled"
 
 echo "== 3. the tools' sources type-check against the mocks only"
 # The sources unwrapped, each library with the alias module dune generates

@@ -23,6 +23,10 @@ val path : Env.t -> Path.t -> string
 val type_expr : Env.t -> Types.type_expr -> string
 (** Source text of a type. *)
 
+val type_exprs : Env.t -> Types.type_expr list -> string list
+(** Source text of several types, printed together: a type variable they share
+    has the same name in each. *)
+
 val unshadow : Env.t -> Types.signature -> Types.signature
 (** When a module of the signature reuses the name of a global unit (as
     [Misc.Stdlib] does), replaces the aliases that global exports

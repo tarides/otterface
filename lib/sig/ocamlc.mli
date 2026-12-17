@@ -29,10 +29,17 @@ val capture : string -> string list -> int * string
 (** [capture exe args] runs [exe] and returns its exit status and its output
     (standard output and error, interleaved). *)
 
-val compile : ?quiet:bool -> t -> dir:string -> name:string -> string -> unit
+val compile :
+  ?quiet:bool ->
+  ?flags:string list ->
+  t ->
+  dir:string ->
+  name:string ->
+  string ->
+  unit
 (** [compile t ~dir ~name file] compiles [file], the [.mli] or [.ml] of unit
     [name], with [-I dir] first on the load path and the current directory off
     it ([-nocwd], which the compiler would otherwise search first, before
-    [dir]), [-no-alias-deps], the [-open] flags, and all warnings off. The
-    compiler's own messages go to stderr, unless [~quiet:true]; a failure raises
-    [Error]. *)
+    [dir]), [-no-alias-deps], the [-open] flags, [flags], and all warnings off.
+    The compiler's own messages go to stderr, unless [~quiet:true]; a failure
+    raises [Error]. *)

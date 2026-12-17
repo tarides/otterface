@@ -118,7 +118,7 @@ it, and no single operation applies without breaking either.
 
 - `-v` reports progress and the number of checks. Each check compiles the
   mocks that changed and the unit, in about 0.1 s for a unit using
-  compiler-libs, which takes a few thousand checks: the 17 units of this
+  compiler-libs, which takes a few thousand checks: the units of this
   repository take from a few seconds to a few minutes each.
 - By default `Stdlib` and `CamlinternalFormatBasics` stay real and the
   `Stdlib__X` modules the unit imports are mocked. `--mock-stdlib` mocks

@@ -9,7 +9,8 @@ This repository holds two tools sharing one library:
 
 - **otterface** infers outerfaces ([manual](doc/otterface.md));
 - **mockerface** turns signatures (`.mlo`, `.mli`, `.cmi`) into mock
-  modules, type-check-only or failing stubs ([manual](doc/mockerface.md)).
+  modules: type-check-only, failing stubs, or hooks that a test configures
+  and that record their calls ([manual](doc/mockerface.md)).
 
 ## Install
 

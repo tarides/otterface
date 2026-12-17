@@ -1,10 +1,10 @@
 ; The tools on themselves and on their dependencies.
 ;
-; mockerface.sh, in runtest (about 20 seconds): mockerface on the tools' own
+; mockerface.sh, in runtest (about 35 seconds): mockerface on the tools' own
 ; interfaces and on compiler-libs.common, unix and cmdliner; the tools'
-; sources type-check against the mocks and link against the stubs. Its
-; output is compared with mockerface.expected (dune promote accepts a
-; change).
+; sources type-check against the mocks and link against the stubs; hooks
+; of the dependencies compile. Its output is compared with
+; mockerface.expected (dune promote accepts a change).
 ;
 ; otterface.sh, not in runtest: @selftest runs otterface on a library of
 ; three units of lib/sig and on a small library over compiler-libs (about

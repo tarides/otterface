@@ -8,12 +8,22 @@ type t = { text : string; raising : raising list }
 
 let unsupported fmt = Printf.ksprintf (fun s -> raise (Unsupported s)) fmt
 
+let message ~unit v =
+  Printf.sprintf "no value for %s : %s; it raises Assert_failure when %s" v.path
+    v.ty
+    (match v.functor_ with
+    | Some f -> f ^ " is applied"
+    | None -> unit ^ " is initialised")
+
 (* Representations for abstract types, so that values of them exist. *)
 
-let mock_constructor id =
+type repr = Constant | Int
+
+let mock_constructor repr id =
   {
     cd_id = Ident.create_local ("Mock_" ^ Ident.name id);
-    cd_args = Cstr_tuple [];
+    cd_args =
+      Cstr_tuple (match repr with Constant -> [] | Int -> [ Predef.type_int ]);
     cd_res = None;
     cd_loc = Location.none;
     cd_attributes = [];
@@ -25,12 +35,17 @@ let is_row env ty =
   | Tvariant _ | Tobject _ -> true
   | _ -> false
 
-let with_repr env id decl =
+let with_repr ~repr env id decl =
   match (decl.type_kind, decl.type_manifest) with
   | Type_abstract _, None ->
       {
         decl with
-        type_kind = Type_variant ([ mock_constructor id ], Variant_regular);
+        type_kind =
+          Type_variant
+            ( [ mock_constructor repr id ],
+              match repr with
+              | Constant -> Variant_regular
+              | Int -> Variant_unboxed );
         type_private = Asttypes.Public;
       }
   | Type_abstract _, Some m when is_row env m -> decl
@@ -43,24 +58,28 @@ let with_repr env id decl =
 
 (* The signature a generated structure actually has: the outer environment
    must see the representations given inside submodules. *)
-let rec transform env item =
+let rec transform ?(repr = Constant) env item =
   match item with
-  | Sig_type (id, decl, rs, vis) -> Sig_type (id, with_repr env id decl, rs, vis)
+  | Sig_type (id, decl, rs, vis) ->
+      Sig_type (id, with_repr ~repr env id decl, rs, vis)
   | Sig_module (id, Mp_present, md, Trec_not, vis) -> (
       match Mtype.scrape env md.md_type with
       | Mty_signature sg ->
           let md =
-            { md with md_type = Mty_signature (transform_signature env sg) }
+            {
+              md with
+              md_type = Mty_signature (transform_signature ~repr env sg);
+            }
           in
           Sig_module (id, Mp_present, md, Trec_not, vis)
       | _ -> item)
   | _ -> item
 
-and transform_signature env sg =
+and transform_signature ~repr env sg =
   let _, items =
     List.fold_left
       (fun (env, acc) item ->
-        let item = transform env item in
+        let item = transform ~repr env item in
         (Env.add_signature [ item ] env, item :: acc))
       (env, []) sg
   in
@@ -108,9 +127,38 @@ let let_value ?annotation name expr =
   Format.asprintf "%a@." Pprintast.structure_item
     (Str.value Asttypes.Nonrecursive [ Vb.mk pat expr ])
 
+let value_binding env name ty (dummy : Dummy.value option) =
+  match dummy with
+  | Some { expr; mutable_state } ->
+      if mutable_state || Dummy.polymorphic_parameter env ty then
+        let_value ~annotation:(Printer.type_expr env ty) name expr
+      else let_value name expr
+  | None -> let_value name Dummy.assert_false
+
 let module_name = function
   | Sig_module (id, _, _, _, _) -> Ident.name id
   | _ -> "?"
+
+let rec_modules env ~prefix items =
+  let group_env = Env.add_signature items env in
+  String.concat ""
+    (List.mapi
+       (fun i item ->
+         match item with
+         | Sig_module (_, _, md, _, _) when only_functions group_env md.md_type
+           ->
+             let name = module_name item in
+             Printf.sprintf "%s %s : %s = %s\n"
+               (if i = 0 then "module rec" else "and")
+               name
+               (Printer.modtype group_env md.md_type)
+               name
+         | _ ->
+             unsupported
+               "%s%s: recursive modules with items other than functions are \
+                not supported"
+               prefix (module_name item))
+       items)
 
 let rec signature ?functor_ ctx env prefix sg =
   let buf = Buffer.create 4096 in
@@ -146,27 +194,16 @@ let rec signature ?functor_ ctx env prefix sg =
         | Sig_value (id, vd, _) ->
             flush ();
             let name = Ident.name id in
-            let text =
-              match Dummy.value !env vd.val_type with
-              | Some { expr; mutable_state } ->
-                  if
-                    mutable_state
-                    || Dummy.polymorphic_parameter !env vd.val_type
-                  then
-                    let_value
-                      ~annotation:(Printer.type_expr !env vd.val_type)
-                      name expr
-                  else let_value name expr
-              | None ->
-                  ctx.raising <-
-                    {
-                      path = prefix ^ name;
-                      ty = Printer.type_expr !env vd.val_type;
-                      functor_;
-                    }
-                    :: ctx.raising;
-                  let_value name Dummy.assert_false
-            in
+            let dummy = Dummy.value !env vd.val_type in
+            if Option.is_none dummy then
+              ctx.raising <-
+                {
+                  path = prefix ^ name;
+                  ty = Printer.type_expr !env vd.val_type;
+                  functor_;
+                }
+                :: ctx.raising;
+            let text = value_binding !env name vd.val_type dummy in
             Buffer.add_string buf text;
             add item;
             loop rest
@@ -190,24 +227,7 @@ let rec signature ?functor_ ctx env prefix sg =
               | rest -> (List.rev acc, rest)
             in
             let items, rest = group [ item ] rest in
-            let group_env = Env.add_signature items !env in
-            List.iteri
-              (fun i item ->
-                match item with
-                | Sig_module (_, _, md, _, _)
-                  when only_functions group_env md.md_type ->
-                    let name = module_name item in
-                    Printf.bprintf buf "%s %s : %s = %s\n"
-                      (if i = 0 then "module rec" else "and")
-                      name
-                      (Printer.modtype group_env md.md_type)
-                      name
-                | _ ->
-                    unsupported
-                      "%s%s: recursive modules with items other than functions \
-                       are not supported"
-                      prefix (module_name item))
-              items;
+            Buffer.add_string buf (rec_modules !env ~prefix items);
             List.iter add items;
             loop rest
         | Sig_module (id, Mp_present, md, Trec_not, vis) ->
@@ -234,7 +254,7 @@ and module_type ?functor_ ctx env path mty =
   | Mty_signature sg ->
       let text = signature ?functor_ ctx env (path ^ ".") sg in
       ( Printf.sprintf "struct\n%send" text,
-        Mty_signature (transform_signature env sg) )
+        Mty_signature (transform_signature ~repr:Constant env sg) )
   | Mty_functor (Unit, result) ->
       let text, _ = module_type ~functor_:path ctx env (path ^ "()") result in
       (Printf.sprintf "functor () ->\n%s" text, mty)
@@ -253,6 +273,11 @@ and module_type ?functor_ ctx env path mty =
   | Mty_ident p | Mty_alias p ->
       unsupported "%s: module type %s cannot be expanded" path
         (Printer.path env p)
+
+let module_ env ~path mty =
+  let ctx = { raising = [] } in
+  let text, mty = module_type ctx env path mty in
+  (text, mty, List.rev ctx.raising)
 
 let structure env ~name sg =
   let ctx = { raising = [] } in

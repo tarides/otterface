@@ -2,6 +2,28 @@
 
 Completed work, most recent first.
 
+## 2026-12-17: Hooks: mocks a test configures (`--hooks`)
+
+`mockerface --hooks` writes, for each unit `Bar`, a companion
+`Mockerface_hooks__Bar` and `bar.ml`. The companion owns Bar's types (an
+abstract type gets `Mock_t of int [@@unboxed]` and `mock_t`, so that a test
+can make distinct values) and holds a hook per function: `set`, `returns`,
+`raises`, `calls` and `reset`, with call records numbered by a global `seq`,
+existential for a polymorphic function. A value's hook holds
+`value : ty option ref`, which a fixture linked before Bar may set. The
+functions and the stubs live in the companion and Bar re-exports them; Bar's
+submodules are the companion's unless their values must be set, so that
+`F(X).t` stays one type. Operators, polymorphic values, functors and a few
+shadowing cases get no hook: they are stubbed as with `--stubs` and named in
+a warning. `mockerface_runtime.ml`, compiled with `-no-keep-locs`, is
+written once: a run that finds one in an `-I` directory checks its digest
+and uses it, so that directories link into one program. The names replace
+the design's "level 3" and "double", which told a user nothing. Tests cover
+the hooks, the shared runtime, the dune recipe (dune run inside the test),
+every Stdlib interface and, in the self-test, compiler-libs.common, unix and
+cmdliner. A Fable review found eleven problems, each fixed with a test, and
+the design document now matches the implementation.
+
 ## 2026-12-17: Stubs of functions with a polymorphic parameter type-check
 
 A function such as `val apply : ('a. 'a -> 'a) -> int -> int` got the stub
@@ -11,13 +33,13 @@ polymorphic parameter type-checks only against the declared type.
 (`Dummy.polymorphic_parameter`), as it already did for dummies holding
 mutable state. Found while writing hooks, which stub such functions too.
 
-## 2026-12-17: Design: test-double directories share one runtime
+## 2026-12-17: Design: directories of mocks share one runtime
 
 Level 3 was designed with a `mockerface_runtime.ml` in every output
 directory, so two directories could not be linked into one program. The
 design now writes the runtime only when no `mockerface_runtime.cmi` is
-already on the load path the doubles are compiled with: a run given `-I` on
-a directory that has one compiles its doubles against it. Directories then
+already on the load path the mocks are compiled with: a run given `-I` on
+a directory that has one compiles its mocks against it. Directories then
 link together and `seq` stays global, with no library to install. The
 runtime is compiled with `-no-keep-locs`, so its digest depends only on the
 mockerface version (with locations, `e1/` and `./e1/` give different
@@ -200,7 +222,7 @@ github.com/tarides/otterface; CLAUDE.md rewritten for any contributor
 (contributing rules, setup that assumes no particular machine) with a
 Contributing section in README.md; the backlog kept out of the repository.
 
-## 2026-12-15: Design of mockerface level 3 (test doubles)
+## 2026-12-15: Design of mockerface level 3 (mocks a test configures)
 
 Explored the opam package `mock` and rejected it as a runtime (no computed
 results, no polymorphic functions); designed companion modules owning the

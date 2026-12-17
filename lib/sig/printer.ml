@@ -205,3 +205,8 @@ let path env p = in_env env (fun () -> Format.asprintf "%a" Printtyp.path p)
 
 let type_expr env ty =
   in_env env (fun () -> Format.asprintf "%a" Printtyp.type_expr ty)
+
+let type_exprs env tys =
+  in_env env (fun () ->
+      Out_type.prepare_for_printing tys;
+      List.map (Format_doc.asprintf "%a" Out_type.prepared_type_expr) tys)
