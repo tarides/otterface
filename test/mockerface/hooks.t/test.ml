@@ -1,5 +1,19 @@
 module H = Mockerface_hooks__Bar
 
+module Int0 = struct
+  type t = int
+
+  let compare = compare
+  let zero = 0
+end
+
+module Str0 = struct
+  type t = string
+
+  let compare = compare
+  let zero = ""
+end
+
 let try_ name f =
   match f () with
   | () -> ()
@@ -71,4 +85,60 @@ let () =
   try_ "Tree.size" (fun () -> ignore (Bar.Tree.size Leaf));
   Printf.printf "Key.zero = %d\n" Bar.Key.zero;
   let module M = Bar.Make (struct end) in
-  Printf.printf "Make().v = %d\n" M.v
+  Printf.printf "Make().v = %d\n" M.v;
+  (* Functors: the hooks are shared by every application, a behaviour is a
+     functor over the parameters. A value with no dummy is read from its
+     hook when the functor is applied. *)
+  try_ "Store (Int0)" (fun () ->
+      let module S = Bar.Store (Int0) in
+      ());
+  H.Store_.Zero.set
+    (module functor (X : Bar.ORD) -> struct
+      let zero = X.zero
+    end : H.Store_.Zero.BEHAVIOUR);
+  let module S1 = Bar.Store (Int0) in
+  let module S2 = Bar.Store (Str0) in
+  Printf.printf "S1.zero = %d, S2.zero = %S\n" S1.zero S2.zero;
+  try_ "S1.add" (fun () -> ignore (S1.add 1 S1.empty));
+  (* A behaviour uses the parameter and makes values of the result's types. *)
+  H.Store_.Add.set
+    (module functor (X : Bar.ORD) -> struct
+      module T = H.Store_types (X)
+
+      let add x (T.Mock_t n) = T.mock_t (if X.compare x X.zero = 0 then n else n + 1)
+    end : H.Store_.Add.BEHAVIOUR);
+  H.Store_.Size.set
+    (module functor (X : Bar.ORD) -> struct
+      module T = H.Store_types (X)
+
+      let size (T.Mock_t n) = n
+    end : H.Store_.Size.BEHAVIOUR);
+  let n1 = S1.size (S1.add 0 (S1.add 5 S1.empty)) in
+  let n2 = S2.size (S2.add "a" (S2.add "b" S2.empty)) in
+  Printf.printf "S1.size = %d, S2.size = %d\n" n1 n2;
+  (* Calls are existential in the arguments of the parameter's types; seq
+     and instance say which call and which application. *)
+  List.iter
+    (fun (H.Store_.Add.Call c) ->
+      Printf.printf "add #%d instance %d\n" c.seq c.instance)
+    (H.Store_.Add.calls ());
+  H.Store_.Size.returns 42;
+  Printf.printf "size returns %d\n" (S2.size S2.empty);
+  H.Store_.Add.raises Exit;
+  try_ "S2.add" (fun () -> ignore (S2.add "c" S2.empty));
+  H.Store_.Add.reset ();
+  Printf.printf "after reset: %d calls\n" (List.length (H.Store_.Add.calls ()));
+  (* A polymorphic function, a submodule with a closed argument. *)
+  H.Store_.Map.set
+    (module functor (X : Bar.ORD) -> struct
+      let map f l = List.rev (List.map f l)
+    end : H.Store_.Map.BEHAVIOUR);
+  Printf.printf "map: %s\n"
+    (String.concat " " (List.map string_of_int (S1.map succ [ 1; 2 ])));
+  H.Store_.Sub.F.returns 7;
+  Printf.printf "Sub.f = %d\n" (S2.Sub.f ~verbose:true "x");
+  List.iter
+    (fun (H.Store_.Sub.F.Call c) ->
+      Printf.printf "Sub.f instance %d verbose=%b\n" c.instance
+        (c.verbose = Some true))
+    (H.Store_.Sub.F.calls ())

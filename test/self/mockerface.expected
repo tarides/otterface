@@ -23,9 +23,11 @@ cmdliner: stubs compiled
 133 interfaces, and cmdliner's, equivalent to their mocks
 == 2d. hooks of the dependencies
 compiler-libs.common and unix: 133 interfaces, hooks compiled
-items with no hook: 523, by reason:
+items with no hook: 528, by reason:
+      4 a functor inside a functor
       6 an operator
     499 its name starts with _
+      1 its result applies its own submodule T to a functor
      13 its type is polymorphic
 cmdliner: hooks compiled
 == 3. the tools' sources type-check against the mocks only

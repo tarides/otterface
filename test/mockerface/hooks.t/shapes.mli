@@ -53,6 +53,59 @@ type w = Mock_v
 val mockerface_runtime : int -> int
 val after : int -> int
 
+(* Functors with hooks: an anonymous parameter, two parameters, a generative
+   functor, a result that hides its parameter after using it (the hook of
+   size applies its behaviour to the parameter, not to the result's X), a
+   later type that hides an outer one, a functor inside a functor, a result applying its
+   own submodule, an argument named instance, a polymorphic value. *)
+module Anon (_ : S) : sig val n : unit -> int end
+module Two (A : S) (B : S) : sig
+  type t
+  val pair : A.t -> B.t -> t
+  val count : t -> int
+end
+module Gen () : sig type t val make : unit -> t val count : int end
+module Hide (X : S) : sig
+  val get : X.t -> int
+  val size : int -> int
+  module X : sig val h : int -> int end
+end
+module Later (X : S) : sig val f : v -> int type v val g : v -> int end
+module Outer (X : S) : sig
+  module Inner (Y : S) : sig val f : Y.t -> int end
+  val o : int -> int
+end
+module Own (X : S) : sig
+  module K : sig type t = int val compare : t -> t -> int end
+  val keys : Set.Make(K).t -> int
+end
+module Inst (X : S) : sig val f : instance:int -> int end
+module Poly (X : S) : sig type 'a t val empty : 'a t val use : 'a t -> int end
+(* Its only value is in an inner functor: named in a warning. *)
+module Only (X : S) : sig
+  module Inner (Y : S) : sig val f : Y.t -> int end
+end
+(* The hook of part is Part: the names in a functor's result do not count at
+   the unit's level. *)
+module Deep (X : S) : sig module Part : sig val p : X.t -> int end end
+val part : int -> int
+(* Submodules with an exception or an external only; a value of a closed
+   object type, whose hook has returns. *)
+module Errs (X : S) : sig
+  val g : X.t -> int
+  module Errors : sig exception E end
+  module Prims : sig external id : 'a -> 'a = "%identity" end
+  val o : < m : int >
+end
+(* A parameter's type names Map, which the result defines: the parameter's
+   module type is declared before the functor. One that names an earlier
+   parameter is printed where it is used. *)
+module Shad (X : Map.OrderedType) : sig
+  module Map : sig val m : int -> int end
+  val f : X.t -> int
+end
+module Dep (A : S) (B : S with type t = A.t) : sig val f : B.t -> int end
+
 (* Last, since it shadows option: an optional argument's type names the
    predefined option, which the hook cannot. *)
 type 'a option = Foo of 'a | Nothing

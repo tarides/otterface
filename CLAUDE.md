@@ -195,9 +195,31 @@ each from a real failure:
   variables included (`Tpoly` over `Ctype.free_variables`): an anonymous row
   variable in a polymorphic field is unbound;
 - the runtime is compiled with `-no-keep-locs` and without `-open` or `-I`:
-  with locations, its digest depends on how the directory was spelled.
+  with locations, its digest depends on how the directory was spelled;
+- the hooks of a functor `Make` live outside its body, in `Make_`: each
+  application runs the body again, so state made there is not the state a
+  test reaches. A behaviour is a first-class functor over the parameters,
+  applied at each call, and the result's types live in an applicative
+  `Make_types`, so that `Make_types(X).t` is one type in the body, in a
+  behaviour and in a test;
+- the body starts with a module `K` holding the wrappers, and must: a later
+  item of the result may hide a parameter (`module X`), and a parameter
+  cannot be aliased (`module XA = X` makes `Make_types(XA).t` a different
+  type). `K`'s own names avoid the parameters' (`CamlinternalMenhirLib`
+  has a parameter `T`);
+- the body re-exports `K`'s types by manifest: a structure cannot define a
+  module twice, so it cannot `include Make_types (X)` and then define `Sub`;
+- a functor whose result applies its own submodule (`Set.Make(K).t`) is
+  stubbed: `Set.Make(K.T.K)` and `Set.Make(Make_types(X).K)` are different
+  types (compiler-libs' `Identifiable.Make`);
+- a submodule of the result is a `struct` in the body, never an alias of
+  `K.T`'s: the types' functor holds no exception or external;
+- a parameter's module type is declared once before the functor
+  (`Make_param1`): printed in every hook, it would be captured by a
+  submodule of `Make_` named after one of the result's (`X : Map.OrderedType`
+  next to a result's `module Map`).
 
-`test/mockerface/hooks.t` covers the hooks, `hooks-runtime.t` the shared
+`test/mockerface/hooks.t` covers the hooks (functors included), `hooks-runtime.t` the shared
 runtime, `hooks-dune.t` the dune recipe of `doc/mockerface.md` (dune run
 inside the cram test), `stdlib-hooks.t` every Stdlib interface, and step 2d
 of `test/self/mockerface.sh` compiler-libs.common, unix and cmdliner. The

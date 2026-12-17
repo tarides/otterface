@@ -2,6 +2,34 @@
 
 Completed work, most recent first.
 
+## 2026-12-17: Hooks of functors
+
+`--hooks` stubbed functors, so no test could configure `Bar.Make(X).add`.
+Each application runs a functor's body again, so a hook made there is not
+the one a test reaches. The hooks of a functor `Make` now live outside it,
+in `Make_`, shared by every application. A behaviour is a first-class
+functor over `Make`'s parameters, so it can use their functions and make
+values of the result's types through `Make_types(X).mock_*`. `Make_types` is
+an applicative functor holding the result's types, so that `Make_types(X).t`
+is one type everywhere. A call records `seq`, `instance` (the application's
+number) and the arguments; an argument whose type depends on the functor is
+existential. A value of the result is read from its hook at each
+application. A functor whose result applies its own submodule to a functor
+(compiler-libs' `Identifiable.Make`), and a functor inside a functor's
+result, are still stubbed, with a warning. The body binds its wrappers
+before any item of the result can hide a parameter (`CamlinternalMenhirLib`
+names one `T`), since a parameter cannot be aliased. Stdlib's,
+compiler-libs', unix's and cmdliner's functors now get hooks, which compile.
+A review found ten problems, each fixed: a submodule of a result holding
+only an exception was aliased to the types' functor, which lacks it, and no
+longer matched the interface; recursive modules, said to be named in a
+warning, never were, and now are; a parameter's module type, printed in
+every hook, is now declared once, so a result's `module Map` no longer costs
+a `Map.OrderedType` functor its hooks; a closed object type now gets
+`returns`; the promise of `--hooks` now says the same in all three places;
+and the functor code now shares its item handling and `no_hook` with the
+unit's.
+
 ## 2026-12-17: Hooks: mocks a test configures (`--hooks`)
 
 `mockerface --hooks` writes, for each unit `Bar`, a companion

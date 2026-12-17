@@ -34,6 +34,17 @@ module Key : sig
 end
 val keys : Set.Make(Key).t -> int
 module Make (X : sig end) : sig val v : int end
+module type ORD = sig type t val compare : t -> t -> int val zero : t end
+module Store (X : ORD) : sig
+  type elt = X.t
+  type t
+  val zero : elt
+  val empty : t
+  val add : elt -> t -> t
+  val size : t -> int
+  val map : ('a -> 'a) -> 'a list -> 'a list
+  module Sub : sig val f : ?verbose:bool -> elt -> int end
+end
 module rec Tree : sig
   type t = Leaf | Node of t list
   val size : t -> int

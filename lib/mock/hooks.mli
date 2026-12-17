@@ -28,9 +28,27 @@
     polymorphic values, functions with a polymorphic parameter, an argument
     named like a field of [call], a type named like one the hook defines, or a
     type the unit hides (a predefined [option] when the unit defines its own)
-    get no hook: they are stubbed as {!Stubs} does, with a warning. Functors and
-    recursive modules are stubbed too, in the companion, and Bar aliases them. A
-    submodule named [Mockerface_runtime] raises {!Stubs.Unsupported}. *)
+    get no hook: they are stubbed as {!Stubs} does, with a warning. Recursive
+    modules are stubbed too, in the companion, with a warning, and Bar aliases
+    them.
+
+    A functor [Make] lives in the companion, which Bar aliases, with two
+    siblings: [Make_types], a functor over the same parameters (unit ones left
+    out) holding the result's types and [mock_<name>] functions, and [Make_],
+    the hooks, outside the body so that every application shares them. A hook's
+    behaviour is a first-class functor over the parameters, of module type
+    [BEHAVIOUR], applied again at each call (a function) or application (a
+    value), so that its body keeps no state; a call records [seq], [instance]
+    (the application's number) and the arguments, existentially when their type
+    depends on the functor or on a type variable. A value's hook starts with the
+    dummy, if any; with none, applying the functor raises
+    [Mockerface_runtime.Unconfigured] unless the hook was set. A parameter's
+    module type is declared once, as [Make_param<i>], unless it names an earlier
+    parameter. A functor whose result applies its own submodule to a functor,
+    with a parameter whose type names both an earlier parameter and a module of
+    its result, or that lies inside a functor's result, is stubbed, with a
+    warning. A submodule named [Mockerface_runtime] raises {!Stubs.Unsupported}.
+*)
 
 type t = {
   companion : string;  (** The companion's [.ml] text. *)

@@ -232,10 +232,13 @@ let cmd =
              directories, which must then be this mockerface's. A program \
              always links against them; it starts unless a linked module holds \
              a value with neither a dummy nor one set by a fixture (each is \
-             named in a warning); a function no test configured raises \
-             $(b,Mockerface_runtime.Unconfigured). Items with no hook \
-             (operators, polymorphic values, functors...) are stubbed as with \
-             $(b,--stubs), each named in a warning.")
+             named in a warning; inside a functor, applying it raises \
+             instead); a function no test configured raises \
+             $(b,Mockerface_runtime.Unconfigured). The hooks of a functor are \
+             shared by its applications; their behaviours are functors over \
+             its parameters. Items with no hook (operators, polymorphic \
+             values, recursive modules...) are stubbed as with $(b,--stubs), \
+             each named in a warning.")
   in
   let includes =
     Arg.(

@@ -19,6 +19,15 @@ let next () =
   incr counter;
   !counter
 
+(* The applications of a functor, numbered from 1. *)
+type instance = int
+
+let instances () = ref 0
+
+let new_instance r =
+  incr r;
+  !r
+
 type ('call, 'behaviour) hook = {
   name : string;
   mutable behaviour : 'behaviour option;

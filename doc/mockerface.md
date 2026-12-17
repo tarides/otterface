@@ -195,6 +195,84 @@ let () =
   Mockerface_hooks__Bar.Handle.value := Some (Baz.open_ "fixture")
 ```
 
+### Functors
+
+Each application runs a functor's body again, so the hooks of a functor
+live outside it, shared by every application. For
+
+```ocaml
+module type ORD = sig type t val compare : t -> t -> int val zero : t end
+module Store (X : ORD) : sig
+  type elt = X.t
+  type t
+  val empty : t
+  val add : elt -> t -> t
+  val size : t -> int
+end
+```
+
+the companion holds, besides `Store` itself, which Bar aliases:
+
+- `Store_types`, a functor over the same parameters holding the result's
+  types: `Store_types(X).t` is the type of `Store(X).t` values, and
+  `Store_types(X).mock_t : int -> Store_types(X).t` makes values of it;
+- `Store_`, the hooks: `Store_.Add` for `add`, and `Store_.Sub.F` for a
+  function `f` of a submodule `Sub` of the result.
+
+A behaviour is a functor over the parameters, given as a first-class
+module. It sees the parameters' functions and makes values of the result's
+types:
+
+```ocaml
+module H = Mockerface_hooks__Bar
+
+let () =
+  H.Store_.Add.set
+    (module functor (X : Bar.ORD) -> struct
+      module T = H.Store_types (X)
+      let add x (T.Mock_t n) = T.mock_t (if X.compare x X.zero = 0 then n else n + 1)
+    end : H.Store_.Add.BEHAVIOUR)
+```
+
+The hook of a function of the result:
+
+```ocaml
+module Add : sig
+  module type BEHAVIOUR =
+    functor (X : ORD) -> sig open Store_types(X) val add : elt -> t -> t end
+  type call = Call : { seq : int; instance : int; arg1 : 'a1; arg2 : 'a2 } -> call
+  val set : (module BEHAVIOUR) -> unit
+  val raises : exn -> unit
+  val calls : unit -> call list
+  val reset : unit -> unit
+end
+```
+
+`instance` numbers the applications of `Store`, from 1, in the order they
+start. An argument whose type depends on a parameter, on a type of the
+result or on a type variable is existential in `call`; the others keep
+their type, and `call` is then a plain record if none is existential.
+`returns v` exists when the result type depends on none of these (it does
+for `size`). A polymorphic function needs no special case: the behaviour's
+`val` is polymorphic. A function no test configured raises
+`Mockerface_runtime.Unconfigured "Bar.Store(X).add"`.
+
+A behaviour is applied to the parameters at every call, so its body holds
+no state from one call to the next: a counter goes in a `ref` defined
+outside it. With no named parameter (below), a behaviour is a plain
+module, evaluated once, when it is built.
+
+A value of the result is read from its hook when the functor is applied.
+The hook holds a behaviour too, `set`, and `returns` when the value's type
+depends on nothing above; it starts with one giving the dummy of
+`--stubs`, which `reset` restores. With no dummy, applying the functor
+raises `Unconfigured` unless the hook was set first, by a fixture if the
+code applies the functor while it is initialised.
+
+Unit parameters (`module Make () : S`) take no part in `Store_types` or a
+behaviour: the result's types are shared by every application, which the
+interface allows.
+
 ### Items with no hook
 
 These are stubbed as with `--stubs`, in the companion, and each is named in
@@ -213,16 +291,28 @@ a warning:
 - the values of a submodule that a type of the unit applies to a functor
   (`Set.Make(Key).t`): the submodule must be the companion's, which
   computes them before any fixture runs;
-- functors and recursive modules, which Bar takes from the companion.
+- in a functor's result: operators, names starting with `_`, polymorphic
+  values and functions with a polymorphic parameter, as above; an argument
+  labelled `seq` or `instance`, or named like another field of `call`; an
+  argument whose type is named `call` and depends on nothing of the
+  functor; a function or value whose type names a type or module from outside
+  the result that the result also defines (its behaviour, which sees all of
+  the result's types, would read it as the result's);
+- a functor whose result applies one of its own submodules to a functor
+  (`Set.Make(K).t`), or one with a parameter whose type names both an
+  earlier parameter and a module of its result, and a functor inside a
+  functor's result: stubbed whole;
+- recursive modules, which Bar takes from the companion.
 
 `Stdlib` and `CamlinternalFormatBasics`, which the hooks depend on, cannot
 be given hooks, nor can modules named `Mockerface_runtime` (at any level)
 or `Mockerface_hooks__X`.
 
 The promise: **the program always links**; **it starts unless a linked
-module holds a value with neither a dummy nor a fixture**; a hooked
-function does what its hook was told, or raises `Unconfigured`; a function
-with no hook fails at its first call, as a stub does.
+module holds a value with neither a dummy nor a fixture** (inside a
+functor, applying it raises instead); a hooked function does what its hook
+was told, or raises `Unconfigured`; a function with no hook fails at its
+first call, as a stub does.
 
 ### Several directories
 
