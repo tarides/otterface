@@ -29,7 +29,7 @@ every push and pull request without blocking a merge.
 of otterface's own units with its alias module, and on a two-unit library
 over compiler-libs' `Path` and `Ident`, with the commands dune runs; each
 library must build against mockerface's mocks of its outerface alone.
-`dune build @selftest-full` also runs otterface on each of the 16 units of
+`dune build @selftest-full` also runs otterface on each of the 17 units of
 `lib/` and `bin/`, each of which must compile against the mocks of its own
 outerface, and on each library of `lib/` whole.
 

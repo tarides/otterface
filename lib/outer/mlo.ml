@@ -68,15 +68,25 @@ let mark ~used ~units name sg =
         sg)
     sg
 
-let print ~used mocks =
+let print ?source_names ~used mocks =
   let units = List.map (fun (m : Mock.t) -> m.name) mocks in
+  let marked =
+    List.map
+      (fun (m : Mock.t) -> (m.name, mark ~used ~units m.name m.signature))
+      mocks
+  in
+  let modules =
+    match source_names with
+    | None -> marked
+    | Some opened -> Names.sources ~opened marked
+  in
   let items =
     List.map
-      (fun (m : Mock.t) ->
+      (fun (name, sg) ->
         Ast_helper.Sig.module_
           (Ast_helper.Md.mk
-             (Location.mknoloc (Some m.name))
-             (Ast_helper.Mty.signature (mark ~used ~units m.name m.signature))))
-      mocks
+             (Location.mknoloc (Some name))
+             (Ast_helper.Mty.signature sg)))
+      modules
   in
   if items = [] then "" else Format.asprintf "%a@." Pprintast.signature items

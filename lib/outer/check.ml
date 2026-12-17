@@ -268,6 +268,12 @@ let sources mocks = List.map Mock.source mocks
    never mocked by default. *)
 let maps t = match t.mode with Default -> Lazy.force t.stdlib_map | Full -> []
 
+let stdlib_aliases t =
+  List.concat_map
+    (fun (name, sg) ->
+      if name = "Stdlib" then List.filter_map Names.alias sg else [])
+    (maps t)
+
 (* Units that translation, not typing, loads: a lazy pattern, an object, a
    recursive module. *)
 let support = [ "CamlinternalLazy"; "CamlinternalOO"; "CamlinternalMod" ]

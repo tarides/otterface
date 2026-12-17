@@ -29,6 +29,10 @@ val units : t -> string list
 val used : t -> (string * string) list
 (** The {!Walk.used} of every unit. *)
 
+val stdlib_aliases : t -> (string * string) list
+(** The module aliases of the real [Stdlib], [("List", "Stdlib__List")]... when
+    it stays real ([Default]); empty with [Full]. *)
+
 val whole : t -> Mock.t -> Mock.t
 (** [whole t m]: [m] unpruned, from the real [.cmi] it was printed from (not the
     first of that name on the commands' load path, which another command may not

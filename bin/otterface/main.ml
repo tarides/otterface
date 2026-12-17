@@ -27,7 +27,7 @@ let commands args =
     cmds;
   cmds
 
-let run verbose mock_stdlib output args =
+let run verbose mock_stdlib source_names output args =
   let log msg = if verbose then prerr_endline ("otterface: " ^ msg) in
   let cmds = commands args in
   Ocamlc.check_version ~tool:"otterface"
@@ -95,17 +95,20 @@ let run verbose mock_stdlib output args =
         (Printf.sprintf "%d checks in %.1f s"
            (before + Check.checks check)
            (Unix.gettimeofday () -. t0));
-      let text = Mlo.print ~used:(Check.used check) mocks in
+      let source_names =
+        if source_names then Some (Check.stdlib_aliases check) else None
+      in
+      let text = Mlo.print ?source_names ~used:(Check.used check) mocks in
       match output with
       | None -> print_string text
       | Some file -> Mockdir.write file text)
 
-let main verbose mock_stdlib output command =
+let main verbose mock_stdlib source_names output command =
   let fail msg =
     prerr_endline ("otterface: error: " ^ msg);
     1
   in
-  match run verbose mock_stdlib output command with
+  match run verbose mock_stdlib source_names output command with
   | () -> 0
   | exception Sys.Break ->
       prerr_endline "otterface: interrupted";
@@ -141,6 +144,19 @@ let cmd =
             "Mock $(b,Stdlib) and $(b,CamlinternalFormatBasics) too, and check \
              the unit with $(b,-nostdlib). By default they stay real, and only \
              the $(b,Stdlib__)$(i,X) modules the unit imports are mocked.")
+  in
+  let source_names =
+    Arg.(
+      value & flag
+      & info [ "source-names" ]
+          ~doc:
+            "Name modules as sources do ($(b,List), $(b,Mylib.Helper)) instead \
+             of by compilation unit ($(b,Stdlib__List), $(b,Mylib__Helper)): a \
+             unit that a module alias of another names is printed in place of \
+             that alias, and a unit of the standard library under its name in \
+             $(b,Stdlib). Every path keeps its meaning. For reading: the mocks \
+             that mockerface makes of such an outerface do not stand in for \
+             the real interfaces.")
   in
   let output =
     Arg.(
@@ -192,6 +208,6 @@ let cmd =
              info cli_error ~doc:"on a command-line error.";
              info internal_error ~doc:"on an unexpected internal error (a bug).";
            ])
-    Term.(const main $ verbose $ mock_stdlib $ output $ command)
+    Term.(const main $ verbose $ mock_stdlib $ source_names $ output $ command)
 
 let () = exit (Cmd.eval' cmd)

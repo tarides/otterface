@@ -2,6 +2,25 @@
 
 Completed work, most recent first.
 
+## 2026-12-17: Source names in the .mlo (--source-names)
+
+The `.mlo` names modules by compilation unit (`Stdlib__List`,
+`Mylib__Helper`) so that mockerface's mocks shadow the real interfaces.
+For reading, `otterface --source-names` names them as sources do instead
+(`Names.sources`, after marking). A unit that a top-level module alias of
+another names is printed in place of that alias, so `Mylib__Helper` reads
+`Mylib.Helper` and, with `--mock-stdlib`, `List` sits inside `Stdlib`. A
+Stdlib unit takes its name in the real Stdlib (`Check.stdlib_aliases`)
+unless another module has it (an `-H` `Option` keeps `Stdlib__Option`).
+Paths are rewritten with their scope, so each keeps its meaning: a name
+bound in the unit's own signature is left alone, and a path that the new
+place would capture is written `Stdlib.X`. When it cannot be, the unit
+keeps its unit name. Top-level modules are sorted so that each mentions
+only earlier ones. The help and `doc/otterface.md` say that mockerface's
+mocks of such a `.mlo` do not stand in for the real interfaces. The
+default output is unchanged. `test/otterface/source-names.t` covers each
+rule.
+
 ## 2026-12-16: runtest is the gate; the self-tests run in CI
 
 `@selftest` and `@selftest-full` were required checks, a gate of minutes to

@@ -173,7 +173,11 @@ Pipeline (`bin/otterface/main.ml`):
    that then fails is taken whole, one at a time.
 4. `Prune.run`: HDD* over the signature tree with `Ddmin`, each candidate
    judged by `Check.check`.
-5. `Check.contract`, then `Mlo.print` with `[@otterface.unused]` markers.
+5. `Check.contract`, then `Mlo.print` with `[@otterface.unused]` markers;
+   with `--source-names`, `Names.sources` then prints a unit in place of
+   the alias that names it and a Stdlib unit under its name in `Stdlib`
+   (`Check.stdlib_aliases`), rewriting paths with their scope: a captured
+   path is written `Stdlib.X`, or else the unit keeps its unit name.
 
 Several commands (separated by `--`) make a library: steps 1-4 run for each
 unit, then `Check.merge` merges the mocks of each dependency

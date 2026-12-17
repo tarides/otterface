@@ -5,7 +5,7 @@ library: a cut-down signature of everything it uses from other modules,
 written to a `.mlo` file.
 
 ```sh
-otterface [-o FILE] [-v] [--mock-stdlib] -- COMPILE-COMMAND... [-- COMPILE-COMMAND...]...
+otterface [-o FILE] [-v] [--mock-stdlib] [--source-names] -- COMPILE-COMMAND... [-- COMPILE-COMMAND...]...
 ```
 
 Give it the command that compiles the unit, after `--`, as dune runs it
@@ -74,6 +74,17 @@ on, under the unit's real name (`Stdlib__List`, `Mylib__Helper`), so that
 the mocks [mockerface](mockerface.md) makes from it stand in for the real
 interfaces.
 
+For reading, `--source-names` names modules as sources do instead. A unit
+that a module alias of another names is printed in place of that alias:
+`module Mylib : sig module Helper : sig ... end end` for `Mylib__Helper`,
+or, with `--mock-stdlib`, `Stdlib__List` inside `Stdlib`. A unit of the
+standard library is printed under its name in `Stdlib` (`List`), unless
+another module has that name. Every path keeps its meaning. A path that the
+new place of a unit would capture (in `Mylib.Helper`, a `Seq` meaning
+Stdlib's, after Mylib's own `Seq`) is written `Stdlib.Seq`, or, when it
+cannot be qualified, the unit stays under its unit name. The mocks that
+mockerface makes of such a `.mlo` do not stand in for the real interfaces.
+
 Variants and records are kept whole or made abstract, never cut down: the
 real definition would no longer match. Constructors and fields the unit
 never builds, matches, reads or writes are marked `[@otterface.unused]`.
@@ -107,11 +118,13 @@ it, and no single operation applies without breaking either.
 
 - `-v` reports progress and the number of checks. Each check compiles the
   mocks that changed and the unit, in about 0.1 s for a unit using
-  compiler-libs, which takes a few thousand checks: the 16 units of this
+  compiler-libs, which takes a few thousand checks: the 17 units of this
   repository take from a few seconds to a few minutes each.
 - By default `Stdlib` and `CamlinternalFormatBasics` stay real and the
   `Stdlib__X` modules the unit imports are mocked. `--mock-stdlib` mocks
   them too; check the result with `ocamlc -nostdlib -nocwd -I mocks`.
+- `--source-names` names modules as sources do, for reading (see
+  [the `.mlo`](#the-mlo)).
 - The command runs from the current directory, which stays on its load
   path unless it has `-nocwd`. It must not run a preprocessor (`-pp`,
   `-ppx`): give the command that compiles dune's preprocessed `foo.pp.ml`
