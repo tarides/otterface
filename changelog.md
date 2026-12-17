@@ -2,6 +2,21 @@
 
 Completed work, most recent first.
 
+## 2026-12-17: Design: test-double directories share one runtime
+
+Level 3 was designed with a `mockerface_runtime.ml` in every output
+directory, so two directories could not be linked into one program. The
+design now writes the runtime only when no `mockerface_runtime.cmi` is
+already on the load path the doubles are compiled with: a run given `-I` on
+a directory that has one compiles its doubles against it. Directories then
+link together and `seq` stays global, with no library to install. The
+runtime is compiled with `-no-keep-locs`, so its digest depends only on the
+mockerface version (with locations, `e1/` and `./e1/` give different
+digests), and a found runtime with another digest is refused before
+anything is written. Two directories that mock the same unit still clash.
+A Fable review checked the design by linking hand-written stand-ins with
+ocamlc and dune. Not implemented yet.
+
 ## 2026-12-17: Source names in the .mlo (--source-names)
 
 The `.mlo` names modules by compilation unit (`Stdlib__List`,
