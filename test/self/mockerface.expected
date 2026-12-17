@@ -1,0 +1,31 @@
+== 1. mockerface on the tools' own interfaces
+mockerface: 10 interfaces, stubs compiled
+otterface: 9 interfaces, stubs compiled
+== 2. mockerface on the dependencies
+compiler-libs.common and unix, closed: 133 interfaces, stubs compiled
+values with no dummy: 70, by module:
+      1 CamlinternalMenhirLib
+      1 Ctype
+      1 Depend
+      2 Ident
+      2 Identifiable
+      1 Location
+      4 Numbers
+      3 Patterns
+     44 Predef
+      3 Shape
+      1 Translobj
+      7 UnixLabels
+cmdliner: stubs compiled
+== 2b. the mocks print again to the same text
+133 interfaces print identically
+== 2c. the mocks and their real interfaces include each other
+133 interfaces, and cmdliner's, equivalent to their mocks
+== 3. the tools' sources type-check against the mocks only
+type-checked: 33 files
+== 4. the tools linked against the stubs of all their dependencies
+mockerface: links; it stops at the first value with no dummy: Fatal error: exception File "deps/ident.ml", line 17, characters 12-18: Assertion failed
+otterface: links; it stops at the first value with no dummy: Fatal error: exception File "deps/ident.ml", line 17, characters 12-18: Assertion failed
+== 4b. the tools on the real compiler-libs, stubs of cmdliner and unix
+mockerface: links and starts; it stops at its first call to a stub of Cmdliner
+otterface: links and starts; it stops at its first call to a stub of Cmdliner

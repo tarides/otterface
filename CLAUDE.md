@@ -29,9 +29,10 @@ asking for review.
 - **Record the change in `changelog.md`.** Add an entry at the top, most
   recent first, in the existing form: `## YYYY-MM-DD: <title>`, then a short
   paragraph in the past tense saying what changed and why.
-- **Checks:** `dune build` with no warnings, `dune runtest`, and
-  `dune build @selftest` when `lib/` or `bin/` changed; `dune fmt` before
-  committing (see Commands).
+- **Checks:** `dune build` with no warnings and `dune runtest`; `dune fmt`
+  before committing (see Commands). The self-tests (`@selftest`,
+  `@selftest-full`) are not required: CI runs them without blocking a
+  merge, and a failure there is a bug like any other.
 - **Licence:** ISC (`LICENSE.md`); contributions are accepted under it. Do
   not copy code from the OCaml compiler's sources: they are LGPL-2.1, and a
   copied file would have to keep that licence. Calling `compiler-libs` is
@@ -53,8 +54,8 @@ opam exec -- dune build
 opam exec -- dune runtest                              # all cram tests
 opam exec -- dune runtest test/mockerface/stubs.t     # one cram test
 opam exec -- dune promote                              # accept new cram output
-opam exec -- dune build @selftest                      # ~5 min, not in runtest
-opam exec -- dune build @selftest-full                 # ~45 min: every unit, library
+opam exec -- dune build @selftest                      # ~3 min, not in runtest
+opam exec -- dune build @selftest-full                 # ~50 min: every unit, library
 opam exec -- dune exec -- mockerface --help
 opam exec -- dune exec -- otterface --help
 ```
@@ -63,15 +64,23 @@ Formatting uses ocamlformat 0.30.0 (`.ocamlformat`), which is not a
 dependency. Run `dune fmt` from a switch that has it, e.g.
 `opam exec --switch=<that switch> -- dune fmt`.
 
-`@selftest` runs `test/self/run.sh`: mockerface on its own interfaces and on
-its dependencies (compiler-libs.common, cmdliner, unix), then type-checks its
-own sources against those mocks and links against the stubs; then otterface
-on three units of `lib/sig` (`@selftest-full`: every unit of `lib/` and
-`bin/`), compiled as dune does, each `.mlo` checked by compiling the unit
-against mockerface's mocks of it alone; then otterface on the same three
-units plus the alias module as a library (`@selftest-full`: each library of
-`lib/`), checked by building the library against its mocks. Run
-`@selftest-full` after changing pruning, checks, `Walk`, `Mock.merge` or
+`runtest` includes `test/self/mockerface.sh` (about 20 s): mockerface on
+the tools' own interfaces and on their dependencies (compiler-libs.common
+and unix, closed; cmdliner); those mocks print again identically and are
+equivalent to their real interfaces (`test/faithful`); both tools' sources
+type-check against them and link against the stubs. Its output, with the
+values with no dummy counted by module, is compared with
+`test/self/mockerface.expected`.
+
+`@selftest` and `@selftest-full` run `test/self/otterface.sh`, with the
+commands dune runs. `@selftest`: otterface on three units of `lib/sig` plus
+the alias module as a library, and on a two-unit library over `Path` and
+`Ident`, each checked by building the library against mockerface's mocks of
+its outerface alone. `@selftest-full` adds every unit of `lib/` and `bin/`,
+each checked by compiling it against the mocks of its own outerface, and
+each library of `lib/` whole: it is the only run of otterface on units
+using `Types`, `Typedtree`, `Includemod` or Cmdliner, and of merges at
+scale. Run it after changing pruning, checks, `Walk`, `Mock.merge` or
 `Mockdir`.
 
 If `_build` looks inconsistent (a target that dune will not rebuild), run
@@ -118,7 +127,10 @@ fragile part; `Printtyp` alone does not. The rules, each from a real failure:
   (`Misc.Stdlib`) to their unit name (`Stdlib__Format`).
 
 `test/mockerface/stdlib-roundtrip.t` is the gate: every Stdlib `.cmi` must
-print, recompile and reprint identically.
+print, recompile and reprint identically, and the result must be equivalent
+to the real interface (`test/faithful`, `Includemod` both ways, externals of
+C functions demoted). `test/self/mockerface.sh` does the same for
+compiler-libs.common and unix.
 
 ### Stubs (lib/mock)
 
@@ -140,7 +152,8 @@ The promise of `--stubs` (always links; starts unless a linked module holds a
 value no stub can build; fails at the first call to a stub) is stated in
 `doc/mockerface.md`, `lib/mock/stubs.mli` and the `--stubs` help. Keep them
 in sync, along with the counts of values with no dummy that
-`doc/mockerface.md` quotes (from `stdlib-stubs.t` and `@selftest`).
+`doc/mockerface.md` quotes (from `stdlib-stubs.t` and
+`test/self/mockerface.expected`).
 
 ## otterface (lib/outer, bin/otterface)
 

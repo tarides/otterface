@@ -74,6 +74,5 @@ its module is initialised, so a program linking that module stops at
 startup; inside a functor, it raises when the functor is applied. No
 well-typed stub can do better: OCaml initialises every linked module before
 the program's own code runs, so a value that cannot be built can only fail
-or hang there. In practice: 70 values in 12 of the 134 modules of
-compiler-libs.common, cmdliner and unix, and 9 values in 7 of the 71 Stdlib
-modules.
+or hang there. In practice: 70 values in 12 of the 133 modules of
+compiler-libs.common and unix, and 9 values in 7 of the 71 Stdlib modules.

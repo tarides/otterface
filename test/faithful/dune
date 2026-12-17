@@ -1,0 +1,7 @@
+; faithful: checks that level-1 mocks are equivalent to their real
+; interfaces. Used by test/mockerface/stdlib-roundtrip.t and by
+; test/self/mockerface.sh.
+
+(executable
+ (name faithful)
+ (libraries compiler-libs.common))

@@ -1,0 +1,26 @@
+# The self-tests (test/self/otterface.sh), which take minutes to most of an
+# hour: they run on every push and pull request but are not a required
+# check, so they never block a merge.
+name: Self-tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  selftest:
+    strategy:
+      fail-fast: false
+      matrix:
+        alias: [selftest, selftest-full]
+    name: ${{ matrix.alias }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: "5.5.2"
+      - run: opam install . --deps-only --with-test
+      - run: opam exec -- dune build @${{ matrix.alias }}

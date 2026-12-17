@@ -10,6 +10,12 @@ recompiled interface gives the same text.
   > done; echo "$n interfaces checked"
   71 interfaces checked
 
+Each mock and its real interface include each other: the mock is the same
+interface, its externals of C functions demoted to values.
+
+  $ faithful -I "$W" a/*/*.cmi
+  71 interfaces, 0 not equivalent to their mock
+
 The re-exports that other printers turn into cyclic definitions keep their
 qualification, and Stdlib's aliases keep their raw targets.
 

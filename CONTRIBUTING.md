@@ -9,25 +9,29 @@ checks; it is written for AI coding agents but serves people too.
 ```sh
 opam exec -- dune build
 opam exec -- dune runtest
-opam exec -- dune build @selftest        # about five minutes
-opam exec -- dune build @selftest-full   # about 45 minutes
+opam exec -- dune build @selftest        # about three minutes
+opam exec -- dune build @selftest-full   # about 50 minutes
 ```
 
-The tests (`test/mockerface/*.t`, `test/otterface/*.t`, `test/ddmin`,
-`test/mockdir`, `test/merge`) include two checks over the whole standard
-library: every Stdlib interface prints to source that recompiles
-identically, and failing stubs for every Stdlib interface compile.
+`dune runtest` is the check a change must pass. The tests
+(`test/mockerface/*.t`, `test/otterface/*.t`, `test/ddmin`, `test/mockdir`,
+`test/merge`, `test/self/mockerface.sh`) include checks over whole
+libraries: every Stdlib interface, and every interface of
+compiler-libs.common and unix, prints to source that recompiles and prints
+again identically, equivalent to the real interface; failing stubs for each
+compile. mockerface also runs on the tools' own interfaces and on cmdliner,
+and both tools' sources type-check against the mocks of their dependencies
+and link against the stubs.
 
-`dune build @selftest` (not part of `runtest`) runs `test/self/run.sh`:
-mockerface on itself and on its dependencies (compiler-libs.common,
-cmdliner, unix: 134 interfaces). Their stubs compile, mockerface's own
-sources type-check against the mocks alone, and it links against the stubs.
-Then otterface runs on three of its own units, compiled as dune does, and
-each unit must compile against mockerface's mocks of its outerface alone;
-then on the same three units and their library's alias module as a
-library, which must build against the mocks of its outerface alone.
-`dune build @selftest-full` does the same for all 16 units, and for each
-library of `lib/`.
+The self-tests are not part of `runtest`, nor required: CI runs them on
+every push and pull request without blocking a merge.
+`dune build @selftest` runs `test/self/otterface.sh` on a library of three
+of otterface's own units with its alias module, and on a two-unit library
+over compiler-libs' `Path` and `Ident`, with the commands dune runs; each
+library must build against mockerface's mocks of its outerface alone.
+`dune build @selftest-full` also runs otterface on each of the 16 units of
+`lib/` and `bin/`, each of which must compile against the mocks of its own
+outerface, and on each library of `lib/` whole.
 
 ## Switch and formatting
 

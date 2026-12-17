@@ -2,6 +2,42 @@
 
 Completed work, most recent first.
 
+## 2026-12-16: runtest is the gate; the self-tests run in CI
+
+`@selftest` and `@selftest-full` were required checks, a gate of minutes to
+most of an hour on every change. What they caught that small tests can
+moved into `runtest`, which is now the only gate (21 s from clean, against
+15 s before):
+
+- `test/self/mockerface.sh`, the former steps 1-4b, extended to otterface's
+  own sources: mockerface on both tools' interfaces and on compiler-libs,
+  unix and cmdliner; both tools type-check against the mocks, link against
+  the stubs, and start against the real compiler-libs. Its output is pinned
+  (`mockerface.expected`), so the values with no dummy (70 in 12 modules)
+  are now checked, not just printed; the mocks of compiler-libs and unix
+  must print again identically. It takes library paths from dune instead
+  of assuming opam's layout, and derives the alias modules from the
+  sources.
+- `test/faithful`: every mock of Stdlib, compiler-libs and unix is
+  equivalent to its real interface (`Includemod` both ways, externals of C
+  functions demoted). No difference was found.
+- `test/otterface/compiler-libs.t`: otterface on a unit over `Path` and
+  `Ident` with dune's exact command; it pins the start line, which shows
+  F3 (a failing seeded mock taken whole, alone): with that disabled in
+  `Prune.start`, the test fails.
+- `library.t`: the alias module with dune's flags from its `.ml-gen`,
+  commands out of build order with an `.mli` naming a sibling's type, and a
+  compiled sibling left out of the commands.
+
+The self-tests (`test/self/otterface.sh`) now run dune's exact commands.
+`@selftest` (about 3 min) is step 6 quick plus a two-unit library over
+`Path` and `Ident` whose mocks of Path's recursive group are merged; step 5
+quick, which ran the same three units, was dropped. `@selftest-full`
+(49 min measured: 26 for the units alone, 23 for the libraries) keeps every
+unit and library. A GitHub Actions workflow runs both on pushes and pull
+requests without being a required check, beside one for the build and
+`runtest`; CLAUDE.md and CONTRIBUTING.md no longer require the self-tests.
+
 ## 2026-12-16: Strict soundness checks
 
 The check that an outerface is sound, as the manual and README gave it and

@@ -86,3 +86,44 @@ path, where a missing Stdlib__X mock would be found).
   $ ocamlc -c -nostdlib -nocwd -I real -I mocks -I out -no-alias-deps -open Mylib -cmi-file out/mylib__A.cmi -o out/mylib__A.cmo mylib__A.ml
   $ ocamlc -c -nostdlib -nocwd -I real -I mocks -I out -no-alias-deps -open Mylib -o out/mylib__B.cmo mylib__B.ml && echo sound
   sound
+
+Dune's commands, in any order: the alias module compiled from its
+generated file with dune's flags (-nopervasives -nostdlib), a unit given
+before the sibling its interface names, and a compiled sibling left out of
+the commands, which is then a dependency like Ext.
+
+  $ mkdir two && cd two
+  $ printf 'module P = Lib2__P\nmodule Q = Lib2__Q\nmodule R = Lib2__R\n' > lib2.ml-gen
+  $ printf 'type t = Ext.t list\nval make : unit -> t\n' > lib2__P.mli
+  $ printf 'type t = Ext.t list\nlet make () = [ Ext.A ]\n' > lib2__P.ml
+  $ printf 'val first : P.t -> int\n' > lib2__Q.mli
+  $ printf 'let first = function x :: _ -> Ext.f x | [] -> R.zero\n' > lib2__Q.ml
+  $ printf 'let zero = 0\nlet unused = 1\n' > lib2__R.ml
+  $ ocamlc -c -nopervasives -nostdlib -w -49 -no-alias-deps -impl lib2.ml-gen
+  $ for f in lib2__P.mli lib2__P.ml lib2__R.ml lib2__Q.mli lib2__Q.ml; do
+  >   ocamlc -c -I ../ext -no-alias-deps -open Lib2 $f || echo "fails: $f"
+  > done
+  $ W='-w @1..3@5..28@31..39@43@46..47@49..57@61..62@67@69-40'
+  $ F="$W -strict-sequence -strict-formats -short-paths -keep-locs -g -bin-annot -bin-annot-occurrences"
+  $ otterface -o lib2.mlo \
+  >   -- ocamlc -nopervasives -nostdlib $F -w -53 -w -49 -I . -no-alias-deps -opaque -o lib2.cmo -c -impl lib2.ml-gen \
+  >   -- ocamlc $F -I . -I ../ext -cmi-file lib2__Q.cmi -no-alias-deps -opaque -open Lib2 -o lib2__Q.cmo -c -impl lib2__Q.ml \
+  >   -- ocamlc $F -I . -I ../ext -cmi-file lib2__P.cmi -no-alias-deps -opaque -open Lib2 -o lib2__P.cmo -c -impl lib2__P.ml
+  $ cat lib2.mlo
+  module Ext : sig type t =
+                     | A 
+                     | B [@otterface.unused ] val f : t -> int end
+  module Lib2__R : sig val zero : int end
+
+It is sound: the alias module and the units given build against its mocks
+alone, in build order.
+
+  $ mockerface lib2.mlo -o mocks
+  $ mkdir out
+  $ S="-nostdlib -nocwd -I ../real -I mocks -I out -no-alias-deps"
+  $ ocamlc -c $S -nopervasives -w -49 -o out/lib2.cmo -impl lib2.ml-gen
+  $ ocamlc -c $S -open Lib2 -o out/lib2__P.cmi lib2__P.mli
+  $ ocamlc -c $S -open Lib2 -cmi-file out/lib2__P.cmi -o out/lib2__P.cmo lib2__P.ml
+  $ ocamlc -c $S -open Lib2 -o out/lib2__Q.cmi lib2__Q.mli
+  $ ocamlc -c $S -open Lib2 -cmi-file out/lib2__Q.cmi -o out/lib2__Q.cmo lib2__Q.ml && echo sound
+  sound

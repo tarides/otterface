@@ -1,2 +1,7 @@
+(env
+ (_
+  (binaries
+   (../faithful/faithful.exe as faithful))))
+
 (cram
- (deps %{bin:mockerface}))
+ (deps %{bin:mockerface} %{bin:faithful}))

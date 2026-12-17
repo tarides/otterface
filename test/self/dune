@@ -1,14 +1,46 @@
-; mockerface and otterface on themselves and on their dependencies, not part
-; of runtest. @selftest runs otterface on three units, alone and as a
-; library (about five minutes); @selftest-full on every unit and on each
-; library of lib/ (about 45 minutes).
+; The tools on themselves and on their dependencies.
+;
+; mockerface.sh, in runtest (about 20 seconds): mockerface on the tools' own
+; interfaces and on compiler-libs.common, unix and cmdliner; the tools'
+; sources type-check against the mocks and link against the stubs. Its
+; output is compared with mockerface.expected (dune promote accepts a
+; change).
+;
+; otterface.sh, not in runtest: @selftest runs otterface on a library of
+; three units of lib/sig and on a small library over compiler-libs (about
+; three minutes); @selftest-full on every unit of lib/ and bin/ and on each
+; library of lib/ (about 50 minutes). CI runs both without blocking a merge
+; (.github/workflows/selftest.yml).
 ;   opam exec -- dune build @selftest
 ;   opam exec -- dune build @selftest-full
 
 (rule
+ (deps
+  mockerface.sh
+  (alias_rec %{project_root}/lib/all)
+  (alias_rec %{project_root}/bin/all))
+ (action
+  (with-stdout-to
+   mockerface.out
+   (run
+    sh
+    %{dep:mockerface.sh}
+    %{bin:mockerface}
+    %{exe:../faithful/faithful.exe}
+    %{workspace_root}
+    %{lib:compiler-libs.common:ocamlcommon.cma}
+    %{lib:unix:unix.cma}
+    %{lib:cmdliner:cmdliner.cma}))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff mockerface.expected mockerface.out)))
+
+(rule
  (alias selftest)
  (deps
-  run.sh
+  otterface.sh
   %{bin:mockerface}
   %{bin:otterface}
   (alias_rec %{project_root}/lib/all)
@@ -16,16 +48,17 @@
  (action
   (run
    sh
-   %{dep:run.sh}
+   %{dep:otterface.sh}
    %{bin:mockerface}
    %{bin:otterface}
    %{workspace_root}
+   %{lib:cmdliner:cmdliner.cma}
    quick)))
 
 (rule
  (alias selftest-full)
  (deps
-  run.sh
+  otterface.sh
   %{bin:mockerface}
   %{bin:otterface}
   (alias_rec %{project_root}/lib/all)
@@ -33,8 +66,9 @@
  (action
   (run
    sh
-   %{dep:run.sh}
+   %{dep:otterface.sh}
    %{bin:mockerface}
    %{bin:otterface}
    %{workspace_root}
+   %{lib:cmdliner:cmdliner.cma}
    full)))
