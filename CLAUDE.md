@@ -142,7 +142,9 @@ compiler-libs.common and unix.
   so mocks of Stdlib units could not use it.
 - Other values get a dummy from `Dummy.value` (GADT constructors via
   `Ctype.unify` inside `Btype.snapshot`/`backtrack`; mutable dummies are
-  annotated with their type so weak variables cannot escape). When no dummy
+  annotated with their type so weak variables cannot escape, and so are
+  functions with a polymorphic parameter, whose `fun` type-checks only
+  against the declared type). When no dummy
   exists the value is `assert false` (it type-checks at any type) and a
   warning names it.
 - Never use `Obj.magic`: a value of another unit's abstract type cannot be

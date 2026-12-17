@@ -60,3 +60,11 @@ type variables do not escape the scope of local types.
 
   $ grep change_log quiet_mocks/bar.ml
   let (change_log : (change -> unit) ref) =
+
+A function with a polymorphic parameter is annotated with its type, which
+its stub needs to type-check.
+
+  $ printf "val apply : ('a. 'a -> 'a) -> int -> int\n" > poly.mli
+  $ mockerface --stubs poly.mli -o poly
+  $ cat poly/poly.ml
+  let (apply : ('a . 'a -> 'a) -> int -> int) = fun _ _ -> assert false

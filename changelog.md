@@ -2,6 +2,15 @@
 
 Completed work, most recent first.
 
+## 2026-12-17: Stubs of functions with a polymorphic parameter type-check
+
+A function such as `val apply : ('a. 'a -> 'a) -> int -> int` got the stub
+`let apply _ _ = assert false`, which does not match its declaration: a
+polymorphic parameter type-checks only against the declared type.
+`--stubs` now annotates such a stub with its type
+(`Dummy.polymorphic_parameter`), as it already did for dummies holding
+mutable state. Found while writing hooks, which stub such functions too.
+
 ## 2026-12-17: Design: test-double directories share one runtime
 
 Level 3 was designed with a `mockerface_runtime.ml` in every output

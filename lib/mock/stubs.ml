@@ -148,11 +148,15 @@ let rec signature ?functor_ ctx env prefix sg =
             let name = Ident.name id in
             let text =
               match Dummy.value !env vd.val_type with
-              | Some { expr; mutable_state = false } -> let_value name expr
-              | Some { expr; mutable_state = true } ->
-                  let_value
-                    ~annotation:(Printer.type_expr !env vd.val_type)
-                    name expr
+              | Some { expr; mutable_state } ->
+                  if
+                    mutable_state
+                    || Dummy.polymorphic_parameter !env vd.val_type
+                  then
+                    let_value
+                      ~annotation:(Printer.type_expr !env vd.val_type)
+                      name expr
+                  else let_value name expr
               | None ->
                   ctx.raising <-
                     {

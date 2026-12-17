@@ -33,6 +33,25 @@ let failing_function env ty =
   | [] -> assert_false
   | ps -> Exp.function_ ps None (Pfunction_body assert_false)
 
+let polymorphic_parameter env ty =
+  let seen = Hashtbl.create 16 in
+  let rec walk ty =
+    let ty = Ctype.expand_head env ty in
+    (not (Hashtbl.mem seen (get_id ty)))
+    && begin
+      Hashtbl.add seen (get_id ty) ();
+      match get_desc ty with
+      | Tarrow (_, arg, _, _)
+        when match get_desc arg with Tpoly (_, _ :: _) -> true | _ -> false ->
+          true
+      | _ ->
+          let found = ref false in
+          Btype.iter_type_expr (fun t -> found := !found || walk t) ty;
+          !found
+    end
+  in
+  walk ty
+
 let max_depth = 8
 
 let all f xs =

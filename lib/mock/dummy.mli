@@ -5,6 +5,11 @@ val failing_function : Env.t -> Types.type_expr -> Parsetree.expression
 (** [fun] with the labels of the (expanded) arrows of the type, whose body is
     [assert false]. *)
 
+val polymorphic_parameter : Env.t -> Types.type_expr -> bool
+(** Whether the type has a function with a polymorphic parameter
+    ([('a. 'a -> 'a) -> int]). A [fun] stub of it type-checks only against the
+    declared type, given as an annotation. *)
+
 type value = {
   expr : Parsetree.expression;
   mutable_state : bool;
