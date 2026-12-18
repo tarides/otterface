@@ -8,13 +8,17 @@ on:
 
 jobs:
   test:
+    strategy:
+      matrix:
+        # The opam package allows OCaml >= 5.5.0 & < 5.6: its lower bound
+        # and the latest release.
+        ocaml-compiler: ["5.5.0", "5.5.2"]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: ocaml/setup-ocaml@v3
         with:
-          # The cram tests' expected output names this version.
-          ocaml-compiler: "5.5.2"
+          ocaml-compiler: ${{ matrix.ocaml-compiler }}
       - run: opam install . --deps-only --with-test
       - run: opam exec -- dune build
       - run: opam exec -- dune runtest

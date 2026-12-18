@@ -1,0 +1,25 @@
+{0 otterface}
+
+Two command-line tools for OCaml 5.5.
+
+{b otterface} infers the {e outerface} of an OCaml compilation unit, or of a
+library: a cut-down signature of everything it uses from other modules,
+written to a [.mlo] file. It is the counterpart of [ocamlc -i], which infers
+what a unit provides.
+
+{b mockerface} turns signatures ([.mlo], [.mli], [.cmi]) into mock modules:
+type-check-only, failing stubs ([--stubs]), or hooks that a test configures
+and that record their calls ([--hooks]).
+
+{1 Quick start}
+
+{@sh[
+otterface -o foo.mlo -- ocamlc -c -I lib foo.ml   # what foo.ml uses
+mockerface foo.mlo -o mocks                        # mocks of it
+]}
+
+{1 Manuals}
+
+- {{:https://github.com/tarides/otterface/blob/v0.1.0/doc/otterface.md}otterface}
+- {{:https://github.com/tarides/otterface/blob/v0.1.0/doc/mockerface.md}mockerface}
+- {{:https://github.com/tarides/otterface}the repository}, with its README

@@ -1,0 +1,6 @@
+; The page ocaml.org shows for the package: the tools install no library
+; interface, so without it ocaml.org would show "No Docs".
+
+(documentation
+ (package otterface)
+ (mld_files index))

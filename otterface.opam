@@ -2,14 +2,16 @@
 opam-version: "2.0"
 synopsis:
   "Infer the outerface of an OCaml compilation unit, and mock signatures"
+description:
+  "Two tools. otterface infers the outerface of an OCaml compilation unit, or of a library: a cut-down signature of everything it uses from other modules, written to a .mlo file, the counterpart of `ocamlc -i`. mockerface turns signatures (.mlo, .mli, .cmi) into mock modules: type-check-only, failing stubs, or hooks that a test configures and that record their calls. Both need the compiler they were built with: OCaml 5.5."
 maintainer: ["Cuihtlauac Alvarado <cuihtlauac@tarides.com>"]
 authors: ["Cuihtlauac Alvarado <cuihtlauac@tarides.com>"]
 license: "ISC"
 homepage: "https://github.com/tarides/otterface"
 bug-reports: "https://github.com/tarides/otterface/issues"
 depends: [
-  "dune" {>= "3.17"}
-  "ocaml" {>= "5.5"}
+  "dune" {>= "3.18"}
+  "ocaml" {>= "5.5.0" & < "5.6"}
   "cmdliner" {>= "2.0"}
   "odoc" {with-doc}
 ]
@@ -28,3 +30,4 @@ build: [
   ]
 ]
 dev-repo: "git+https://github.com/tarides/otterface.git"
+x-maintenance-intent: ["(latest)"]

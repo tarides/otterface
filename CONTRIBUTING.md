@@ -39,3 +39,14 @@ The project has a local opam switch (`_opam/`, created with
 `opam switch create . ocaml-base-compiler.5.5.2 --deps-only`) holding only
 the compiler, dune and cmdliner. It has no `ocamlformat`: run `dune fmt`
 from a switch that has ocamlformat 0.30.0.
+
+## Releasing
+
+1. Bump `lib/sig/version.ml` (what `--version` prints; the archive opam
+   fetches is not run through `dune subst`) and the tag in the links of
+   `doc/index.mld`, and add a `changelog.md` entry.
+2. With `main` green on CI, tag and release:
+   `git tag -a vX.Y.Z -m "otterface X.Y.Z"`, `git push origin vX.Y.Z`,
+   `gh release create vX.Y.Z`.
+3. Submit to opam-repository from the project root:
+   `opam publish --tag vX.Y.Z otterface` (with `--dry-run` first).

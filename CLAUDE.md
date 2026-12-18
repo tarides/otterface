@@ -45,9 +45,10 @@ asking for review.
 
 Run commands from the project root, through `opam exec --` (not
 `eval $(opam env)`), so that a local switch in `_opam/` is picked up. The
-switch needs OCaml 5.5.2, dune and cmdliner; CONTRIBUTING.md gives the
-command to create a local one. The cram tests' expected output was recorded
-with OCaml 5.5.2 and names that version, so another compiler version fails
+switch needs OCaml 5.5, dune and cmdliner; CONTRIBUTING.md gives the
+command to create a local one (5.5.2). The cram tests' expected output holds
+for any OCaml 5.5.x (checked on 5.5.0 and 5.5.2; the opam package runs them
+on every version its constraint allows), and another minor version fails
 them.
 
 ```sh
@@ -323,6 +324,8 @@ the scratch directory.
 - `Compmisc.init_path` is called with `Load_path.no_auto_include`, so lookups
   never silently add `+str` and the like.
 - Cram tests list every `.cmi` of `ocamlc -where`; their expected output
-  depends on the OCaml version.
+  depends on the OCaml minor version. A test must not print the patch
+  version (`ocamlc -version`): print it as `VERSION`, as `options.t` and
+  `errors.t` do.
 - Gitignored: `backlog.md` (the maintainer's), `CLAUDE.local.md` (each
   person's own notes) and `local/`.

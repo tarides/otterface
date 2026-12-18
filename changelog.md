@@ -2,6 +2,19 @@
 
 Completed work, most recent first.
 
+## 2026-12-18: Ready for opam
+
+Preparing the 0.1.0 release for opam-repository. The package now requires
+OCaml `>= 5.5.0 & < 5.6`: the tools read the typed tree and print
+signatures with compiler-libs, which change between minor versions, and
+5.6.0~alpha1 is already in opam-repository. The opam file gained a
+description and `x-maintenance-intent` (dune 3.18), and the package
+installs `doc/index.mld` so that ocaml.org shows a page instead of "No
+Docs". Two cram tests no longer print the patch version the tools were
+built with, which failed them under any other OCaml 5.5.x; CI now also runs
+on 5.5.0, the lower bound (checked locally with cmdliner 2.0.0, its lower
+bound). CONTRIBUTING.md says how to release.
+
 ## 2026-12-18: --version
 
 Neither tool said which release it was, so a bug report could not either.
