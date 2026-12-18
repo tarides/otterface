@@ -35,3 +35,8 @@ val read : string -> t
 val union : t -> t -> t
 (** [union ml mli]: the facts of a unit's implementation and of its interface;
     the interface's fingerprint lines are prefixed [mli:]. *)
+
+val unqualify : string -> string list -> string list
+(** [unqualify m fingerprint]: [fingerprint] with every path rooted at [m]
+    rooted where [m] holds it: [m.Bar.x] is read [Bar.x]. For a unit checked
+    against mocks that are members of [m], opened. Sorted. *)

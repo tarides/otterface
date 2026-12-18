@@ -27,7 +27,7 @@ let commands args =
     cmds;
   cmds
 
-let run verbose mock_stdlib source_names output args =
+let run verbose mock_stdlib one_unit source_names output args =
   let log msg = if verbose then prerr_endline ("otterface: " ^ msg) in
   let cmds = commands args in
   Ocamlc.check_version ~tool:"otterface"
@@ -51,7 +51,7 @@ let run verbose mock_stdlib source_names output args =
       let mode = if mock_stdlib then Check.Full else Check.Default in
       (* One unit: its check and its pruned mocks. *)
       let infer ~log ~work cmd =
-        let check = Check.create cmd mode ~work in
+        let check = Check.create ~one_unit cmd mode ~work in
         let mocks = Prune.start ~log check in
         (check, Prune.run ~log check mocks)
       in
@@ -103,12 +103,12 @@ let run verbose mock_stdlib source_names output args =
       | None -> print_string text
       | Some file -> Mockdir.write file text)
 
-let main verbose mock_stdlib source_names output command =
+let main verbose mock_stdlib one_unit source_names output command =
   let fail msg =
     prerr_endline ("otterface: error: " ^ msg);
     1
   in
-  match run verbose mock_stdlib source_names output command with
+  match run verbose mock_stdlib one_unit source_names output command with
   | () -> 0
   | exception Sys.Break ->
       prerr_endline "otterface: interrupted";
@@ -144,6 +144,18 @@ let cmd =
             "Mock $(b,Stdlib) and $(b,CamlinternalFormatBasics) too, and check \
              the unit with $(b,-nostdlib). By default they stay real, and only \
              the $(b,Stdlib__)$(i,X) modules the unit imports are mocked.")
+  in
+  let one_unit =
+    Arg.(
+      value & flag
+      & info [ "one-mock-unit" ]
+          ~doc:
+            "Compile the mocks as members of one unit, $(b,Otterface_mocks), \
+             which each check opens: one compilation per check instead of one \
+             per mock changed and per mock depending on it. The mocks of the \
+             standard library, those only $(b,-H) provides, and the mocks \
+             these mention stay units of their own. The outerface is the same; \
+             it is checked as separate mocks at the end.")
   in
   let source_names =
     Arg.(
@@ -208,6 +220,8 @@ let cmd =
              info cli_error ~doc:"on a command-line error.";
              info internal_error ~doc:"on an unexpected internal error (a bug).";
            ])
-    Term.(const main $ verbose $ mock_stdlib $ source_names $ output $ command)
+    Term.(
+      const main $ verbose $ mock_stdlib $ one_unit $ source_names $ output
+      $ command)
 
 let () = exit (Cmd.eval' cmd)

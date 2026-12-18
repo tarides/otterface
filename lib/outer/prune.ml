@@ -17,12 +17,18 @@ let relax ?(log = ignore) check initial ~made ~made_or =
               else if relaxed = [] then made
               else made ^ ", except " ^ String.concat ", " relaxed));
         mocks
-    | Mock_fails (n, _) when strict n ->
+    | (Mock_fails (n, _) | Cycle (n :: _)) when strict n ->
         log ("taking " ^ n ^ " whole: its " ^ made_or ^ " mock fails");
         go (n :: relaxed) all
     | _ when not all ->
         log ("taking every mock whole: the " ^ made_or ^ " ones fail");
         go relaxed true
+    | Cycle cycle ->
+        raise
+          (Check.Error
+             ("--one-mock-unit: the interfaces of " ^ String.concat " -> " cycle
+            ^ " name each other through module aliases in a way no single \
+               signature can hold; run otterface without it"))
     | Mock_fails (_, why) | Unit_fails why ->
         raise
           (Check.Error

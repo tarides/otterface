@@ -313,6 +313,29 @@ Rules, each from a real failure:
   `Stdlib` with a submodule, must spell `Stdlib__Digest.t` what the real
   interface spells `Digest.t`.
 
+With `--one-mock-unit` (`Check.create ~one_unit`, `Mock_unit`), a check
+compiles the mocks as members of `Otterface_mocks` and the unit with
+`-open Otterface_mocks`. Rules, each from a real failure or a test:
+
+- the mocks of the standard library's directory, `Stdlib` and
+  `CamlinternalFormatBasics`, those only `-H` provides, and every mock these
+  mention (aliases included) stay units of their own: the compiler finds
+  `Stdlib__X` and `Camlinternal*` by unit name;
+- in the one unit, a path through another member's top-level alias to a
+  member is written by its target (`Mock_unit.rewrite`), and aliases count as
+  dependencies (`Deps.graph ~aliases:true`): a wrapped library's alias
+  module must follow its units, which name each other through it. The
+  current mock's aliases are used, so a pruned alias fails as it does with
+  separate units. A cycle left is `Check.Cycle`: a failed check, or, when
+  the start mocks taken whole still cycle, an error (`Prune.relax`);
+- the one unit depends on the `Stdlib` mock even with no member;
+- each member is matched against its real interface with every member's
+  ident replaced by the global unit (`Mock_unit.member`), only when it is
+  stale (`Mockdir.outdated`); a compile failure blames the member at the
+  error's line;
+- the fingerprint drops `Otterface_mocks.` (`Walk.unqualify`);
+- `Check.contract` checks the result as separate mocks and runs a check so.
+
 `OTTERFACE_DEBUG=1` prints every check's mocks and why it failed, and keeps
 the scratch directory.
 

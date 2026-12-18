@@ -31,6 +31,18 @@ val create : Ocamlc.t -> place:(string -> string) -> t
 val cmi : t -> string -> string
 (** [cmi t name]: the compiled mock of [name]. *)
 
+val outdated :
+  ?changed:string list ->
+  (string, string * string list) Hashtbl.t ->
+  (string * string * string list) list ->
+  string list
+(** [outdated ~changed compiled mocks]: the modules of [mocks], given as for
+    {!compile} in dependency order, that must be compiled again, in that order,
+    when [compiled] maps each module compiled last to its [(text, deps)]: those
+    whose text changed, and those depending (now or then) on a module of
+    [changed], on an outdated module, or on a module of [compiled] no longer in
+    [mocks]. *)
+
 val compile :
   ?quiet:bool -> t -> (string * string * string list) list -> string list
 (** [compile t mocks] makes the directories hold exactly the compiled [mocks],

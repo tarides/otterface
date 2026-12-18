@@ -30,11 +30,13 @@ val externals :
 
 val graph :
   ?opens:string list ->
+  ?aliases:bool ->
   maps:(string * Parsetree.signature) list ->
   Source.t list ->
   (string * string list) list
 (** [graph ~maps sources]: each source with the sources it depends on, found as
-    in {!order}. *)
+    in {!order}. With [~aliases:true], a module alias is a dependency too, as in
+    one signature, where an alias is resolved where it is declared. *)
 
 val sort : (string * string list) list -> string list
 (** [sort graph] lists the nodes of [graph] so that each comes after those it

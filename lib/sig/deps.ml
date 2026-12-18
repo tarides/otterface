@@ -3,9 +3,9 @@ module SMap = Misc.Stdlib.String.Map
 
 exception Cycle of string list
 
-let with_no_alias_deps f =
+let with_no_alias_deps ?(aliases = false) f =
   let saved = !Clflags.no_alias_deps in
-  Clflags.no_alias_deps := true;
+  Clflags.no_alias_deps := not aliases;
   Fun.protect ~finally:(fun () -> Clflags.no_alias_deps := saved) f
 
 let module_map entries =
@@ -44,8 +44,8 @@ let direct_deps module_map ~sources ~opens ~is_mock (s : Source.t) =
 
 let names sources = List.map (fun (s : Source.t) -> s.name) sources
 
-let deps ~opens ~maps ~is_mock sources =
-  with_no_alias_deps (fun () ->
+let deps ?aliases ~opens ~maps ~is_mock sources =
+  with_no_alias_deps ?aliases (fun () ->
       let map =
         module_map
           (maps @ List.map (fun (s : Source.t) -> (s.name, s.signature)) sources)
@@ -60,9 +60,9 @@ let externals ?(opens = []) ~maps sources =
   deps ~opens ~maps ~is_mock:(fun n -> not (List.mem n names)) sources
   |> List.concat_map snd |> List.sort_uniq compare
 
-let graph ?(opens = []) ~maps sources =
+let graph ?(opens = []) ?aliases ~maps sources =
   let names = names sources in
-  deps ~opens ~maps ~is_mock:(fun n -> List.mem n names) sources
+  deps ?aliases ~opens ~maps ~is_mock:(fun n -> List.mem n names) sources
 
 let sort graph =
   let state = Hashtbl.create 16 in

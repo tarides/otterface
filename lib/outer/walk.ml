@@ -16,6 +16,10 @@ type t = {
    - [Printtyp] prints the alias path [Stdlib.Digest.t] as [Digest.t], while
      the mock of a unit that shadows [Stdlib] with a submodule of its own
      (compiler-libs' [Misc]) must name the unit, [Stdlib__Digest.t]. *)
+let ident_char = function
+  | 'A' .. 'Z' | 'a' .. 'z' | '0' .. '9' | '_' | '\'' -> true
+  | _ -> false
+
 let normalize s =
   let b = Buffer.create (String.length s) in
   let n = String.length s in
@@ -32,14 +36,8 @@ let normalize s =
         done;
         go !j
       end
-      else if
-        at i "Stdlib__"
-        && (i = 0
-           ||
-           match s.[i - 1] with
-           | 'A' .. 'Z' | 'a' .. 'z' | '0' .. '9' | '_' | '\'' -> false
-           | _ -> true)
-      then go (i + 8)
+      else if at i "Stdlib__" && (i = 0 || not (ident_char s.[i - 1])) then
+        go (i + 8)
       else begin
         Buffer.add_char b s.[i];
         go (i + 1)
@@ -279,3 +277,26 @@ let union a b =
             || (List.mem n b.imports && not (List.mem n b.aliases))))
         (merge a.aliases b.aliases);
   }
+
+let unqualify m fingerprint =
+  let prefix = m ^ "." in
+  let p = String.length prefix in
+  let line s =
+    let b = Buffer.create (String.length s) in
+    let n = String.length s in
+    let rec go i =
+      if i < n then
+        if
+          i + p <= n
+          && String.sub s i p = prefix
+          && (i = 0 || not (ident_char s.[i - 1]))
+        then go (i + p)
+        else begin
+          Buffer.add_char b s.[i];
+          go (i + 1)
+        end
+    in
+    go 0;
+    Buffer.contents b
+  in
+  List.sort compare (List.map line fingerprint)

@@ -5,7 +5,7 @@ library: a cut-down signature of everything it uses from other modules,
 written to a `.mlo` file.
 
 ```sh
-otterface [-o FILE] [-v] [--mock-stdlib] [--source-names] -- COMPILE-COMMAND... [-- COMPILE-COMMAND...]...
+otterface [-o FILE] [-v] [--mock-stdlib] [--one-mock-unit] [--source-names] -- COMPILE-COMMAND... [-- COMPILE-COMMAND...]...
 ```
 
 Give it the command that compiles the unit, after `--`, as dune runs it
@@ -123,6 +123,20 @@ it, and no single operation applies without breaking either.
 - By default `Stdlib` and `CamlinternalFormatBasics` stay real and the
   `Stdlib__X` modules the unit imports are mocked. `--mock-stdlib` mocks
   them too; check the result with `ocamlc -nostdlib -nocwd -I mocks`.
+- `--one-mock-unit` compiles the mocks as members of one unit,
+  `Otterface_mocks`, which every check opens: one compilation per check
+  instead of one per changed mock and per mock depending on it. The mocks of
+  the standard library (the compiler finds them by unit name), those only
+  `-H` provides (the unit must not see them by name), and the mocks these
+  mention stay units of their own. A path through a sibling's alias
+  (`Mylib.Helper.t`) is written by its target (`Mylib__Helper.t`) in the
+  one unit, where an alias module must follow the units it aliases. The
+  outerface and the number of checks are the same; the result is checked
+  as separate mocks at the end. It is not faster: on `@selftest`, 161.6 s
+  instead of 166.7 s for a library of four units of `lib/sig` (4871 checks),
+  8.9 s instead of 8.8 s for the library over `Path` and `Ident` (354
+  checks). A check also compiles the unit, and most checks change one mock
+  with few dependents.
 - `--source-names` names modules as sources do, for reading (see
   [the `.mlo`](#the-mlo)).
 - The command runs from the current directory, which stays on its load

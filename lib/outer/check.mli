@@ -8,20 +8,26 @@ type t
 
 exception Error of string
 
-val create : Command.t -> mode -> work:string -> t
+val create : ?one_unit:bool -> Command.t -> mode -> work:string -> t
 (** Compiles the unit as given (its [.mli] first, if any) into [work], with
     [-bin-annot], as far as translation ([-stop-after lambda]), and walks its
     [.cmt] and [.cmti]: the reference. Raises [Error] with the compiler's output
-    if it fails. *)
+    if it fails.
+
+    With [~one_unit:true] ([--one-mock-unit]), a check compiles the mocks as
+    members of one unit, {!Mock_unit.name}, which the unit opens: all but those
+    of the standard library, those only [-H] provides and the mocks these
+    mention, which stay units of their own. Raises [Error] if the unit is named
+    {!Mock_unit.name} or imports it. *)
 
 val library : t list -> work:string -> t
 (** [library checks ~work]: the check of a library made of the units of [checks]
-    (made by {!create}, whose references it reuses). A check compiles the mocks,
-    then every unit in build order against the mocks and the units before it,
-    and compares each unit's fingerprint with its reference. The library's units
-    are never mocked. The checks must be of different units, with the same
-    compiler. Raises [Otterface_sig.Deps.Cycle] when the units import each other
-    in a cycle. *)
+    (made by {!create}, whose references it reuses, and with the [one_unit] of
+    the first). A check compiles the mocks, then every unit in build order
+    against the mocks and the units before it, and compares each unit's
+    fingerprint with its reference. The library's units are never mocked. The
+    checks must be of different units, with the same compiler. Raises
+    [Otterface_sig.Deps.Cycle] when the units import each other in a cycle. *)
 
 val units : t -> string list
 (** The units checked, in build order. *)
@@ -70,6 +76,9 @@ type outcome =
   | Unit_fails of string
       (** Why the unit does not compile against the mocks, or resolves names
           differently. *)
+  | Cycle of string list
+      (** With [one_unit]: the mocks name each other in this cycle (the first
+          repeated last) through module aliases, which one unit cannot hold. *)
 
 val diagnose : t -> Mock.t list -> outcome
 (** A check that says why it fails; not memoized. *)
@@ -88,5 +97,6 @@ val checks : t -> int
 
 val contract : t -> Mock.t list -> unit
 (** Checks that each real interface matches its mock: the mocks demand nothing
-    the real interfaces do not provide. Raises [Error] otherwise (a bug in
-    pruning). *)
+    the real interfaces do not provide. With [one_unit], the mocks are compiled
+    as separate units, as mockerface compiles them, and must also pass a check
+    so. Raises [Error] otherwise (a bug in pruning). *)

@@ -61,52 +61,57 @@ let forget t name =
       if Sys.file_exists file then Sys.remove file)
     [ ".mli"; ".cmi" ]
 
-let compile ?quiet t mocks =
+(* A module is outdated when its text changed, or when a module it depends
+   on, now or when it was last compiled, changed, was outdated or removed:
+   its .cmi records that module's digest. *)
+let outdated ?(changed = []) compiled mocks =
   let names = List.map (fun (n, _, _) -> n) mocks in
   let removed =
     Hashtbl.fold
       (fun name _ acc -> if List.mem name names then acc else name :: acc)
-      t.compiled []
+      compiled []
   in
-  List.iter (forget t) removed;
-  (* A module is recompiled when its text changed, or when a module it
-     depends on, now or when it was last compiled, was recompiled or
-     removed: its .cmi records that module's digest. *)
   let stale changed (name, text, deps) =
-    match Hashtbl.find_opt t.compiled name with
+    match Hashtbl.find_opt compiled name with
     | Some (text', deps') ->
         text' <> text || List.exists (fun d -> List.mem d changed) (deps @ deps')
     | None -> true
   in
-  let rec go changed = function
-    | [] -> changed
-    | ((name, text, deps) as mock) :: rest ->
-        if not (stale changed mock) then go changed rest
-        else begin
+  List.fold_left
+    (fun changed ((name, _, _) as mock) ->
+      if stale changed mock then name :: changed else changed)
+    (removed @ changed) mocks
+  |> List.filter (fun n -> List.mem n names)
+  |> List.rev
+
+let compile ?quiet t mocks =
+  let names = List.map (fun (n, _, _) -> n) mocks in
+  let outdated = outdated t.compiled mocks in
+  Hashtbl.fold
+    (fun name _ acc -> if List.mem name names then acc else name :: acc)
+    t.compiled []
+  |> List.iter (forget t);
+  let rec go = function
+    | [] -> ()
+    | (name, text, deps) :: rest ->
+        if List.mem name outdated then begin
           forget t name;
           let mli = base t name ^ ".mli" in
           write mli text;
           match
             Ocamlc.compile ?quiet t.ocamlc ~dir:(t.place name) ~name mli
           with
-          | () ->
-              Hashtbl.replace t.compiled name (text, deps);
-              go (name :: changed) rest
+          | () -> Hashtbl.replace t.compiled name (text, deps)
           | exception Ocamlc.Error msg ->
-              (* The modules after it are not compiled now; those that the
-                 modules recompiled so far make stale are forgotten, or the
-                 next call would take their .cmi as up to date. *)
-              ignore
-                (List.fold_left
-                   (fun changed m ->
-                     let n, _, _ = m in
-                     if stale changed m then begin
-                       forget t n;
-                       n :: changed
-                     end
-                     else changed)
-                   (name :: changed) rest);
+              (* The modules after it are not compiled now; the outdated ones
+                 are forgotten, or the next call would take their .cmi as up
+                 to date. *)
+              List.iter
+                (fun (n, _, _) -> if List.mem n outdated then forget t n)
+                rest;
               raise (Failed (name, msg))
-        end
+        end;
+        go rest
   in
-  List.filter (fun n -> List.mem n names) (go removed mocks)
+  go mocks;
+  outdated
