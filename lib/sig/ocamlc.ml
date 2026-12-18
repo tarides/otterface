@@ -41,7 +41,7 @@ let capture exe args =
       in
       (status, In_channel.with_open_bin out In_channel.input_all))
 
-let compile ?quiet ?(flags = []) t ~dir ~name file =
+let compile ?(quiet = false) ?(flags = []) t ~dir ~name file =
   let args =
     [ "-c"; "-nocwd"; "-no-alias-deps"; "-w"; "-a" ]
     @ flags @ [ "-I"; dir ]
@@ -54,6 +54,13 @@ let compile ?quiet ?(flags = []) t ~dir ~name file =
            t.opens)
     @ [ file ]
   in
-  match run ?quiet t.exe args with
-  | 0 -> ()
-  | n -> error "%s failed on %s (exit status %d)" t.exe file n
+  if quiet then
+    match capture t.exe args with
+    | 0, _ -> ()
+    | n, output ->
+        error "%s failed on %s (exit status %d):\n%s" t.exe file n
+          (String.trim output)
+  else
+    match run t.exe args with
+    | 0 -> ()
+    | n -> error "%s failed on %s (exit status %d)" t.exe file n

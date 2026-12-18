@@ -41,5 +41,5 @@ val compile :
     [name], with [-I dir] first on the load path and the current directory off
     it ([-nocwd], which the compiler would otherwise search first, before
     [dir]), [-no-alias-deps], the [-open] flags, [flags], and all warnings off.
-    The compiler's own messages go to stderr, unless [~quiet:true]; a failure
-    raises [Error]. *)
+    The compiler's own messages go to stderr; with [~quiet:true] they are kept
+    for the message of [Error], which a failure raises. *)
