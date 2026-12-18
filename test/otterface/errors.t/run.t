@@ -63,13 +63,15 @@ The command must succeed.
   Hint:    Did you mean Parsing?
   [1]
 
-A compiler of another version is refused.
+A compiler of another version is refused. The version the tool was built with
+is printed as VERSION, so that the test passes with any OCaml 5.5.x.
 
   $ cat > fake <<'EOF'
   > #!/bin/sh
   > echo 4.14.0
   > EOF
   $ chmod +x fake
-  $ otterface -- ./fake -c foo.ml
-  otterface: error: $TESTCASE_ROOT/fake -version printed "4.14.0", but otterface was built with OCaml 5.5.2
-  [1]
+  $ { otterface -- ./fake -c foo.ml; echo "exit $?"; } 2>&1 |
+  >   sed "s/OCaml $(ocamlc -version)\$/OCaml VERSION/"
+  otterface: error: $TESTCASE_ROOT/fake -version printed "4.14.0", but otterface was built with OCaml VERSION
+  exit 1

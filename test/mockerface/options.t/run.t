@@ -38,16 +38,18 @@ A dune-style wrapped library: the alias module and its members.
   $ mockerface -I dep bar.mlo -o with && echo ok
   ok
 
-A compiler of another version is refused.
+A compiler of another version is refused. The version the tool was built with
+is printed as VERSION, so that the test passes with any OCaml 5.5.x.
 
   $ cat > fake <<'EOF'
   > #!/bin/sh
   > echo 4.14.0
   > EOF
   $ chmod +x fake
-  $ mockerface --ocamlc ./fake foo.mlo -o out
-  mockerface: error: ./fake -version printed "4.14.0", but mockerface was built with OCaml 5.5.2
-  [1]
+  $ { mockerface --ocamlc ./fake foo.mlo -o out; echo "exit $?"; } 2>&1 |
+  >   sed "s/OCaml $(ocamlc -version)\$/OCaml VERSION/"
+  mockerface: error: ./fake -version printed "4.14.0", but mockerface was built with OCaml VERSION
+  exit 1
 
 --open: the .mli files of a dune wrapped library refer to their siblings by
 their short names.
