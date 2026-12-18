@@ -2,6 +2,26 @@
 
 Completed work, most recent first.
 
+## 2026-12-18: One mock unit tried, not merged
+
+The design planned an option compiling every mock as a member of one unit,
+`Otterface_mocks`, opened by each check, in place of recompiling each
+changed mock and its dependents. It was built as `otterface
+--one-mock-unit`, with a cram test, and kept on the branch `one-mock-unit`
+(do not delete). The mocks of the standard library, those only `-H`
+provides and those they mention had to stay units of their own (the
+compiler finds `Stdlib__X` and `Camlinternal*` by unit name). A wrapped
+library's mocks form a cycle in one signature (`Mylib__Other` names
+`Mylib.Helper.t` while `Mylib` aliases `Mylib__Other`), broken by writing a
+path through a sibling's alias by its target (`Mylib__Helper.t`). It gave
+the same outerfaces after as many checks, but on `@selftest` took 161.6 s
+instead of 166.7 s for a library of four units of `lib/sig` (4871 checks),
+and 8.9 s instead of 8.8 s for the library over `Path` and `Ident` (354
+checks), one run each. A check also compiles the unit, and most checks
+change one mock with few dependents: the gain did not pay for the code. One
+fix made along the way stays: a mock that fails to compile during a check is
+now reported with the compiler's message, not its exit status alone.
+
 ## 2026-12-17: Hooks of functors
 
 `--hooks` stubbed functors, so no test could configure `Bar.Make(X).add`.
