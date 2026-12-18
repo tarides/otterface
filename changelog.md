@@ -2,6 +2,13 @@
 
 Completed work, most recent first.
 
+## 2026-12-18: --version
+
+Neither tool said which release it was, so a bug report could not either.
+Both now take `--version`, which prints `Otterface_sig.Version.v` (0.1.0).
+The version is written in the source and bumped at each release: the
+archive opam fetches is not run through `dune subst`.
+
 ## 2026-12-18: One mock unit tried, not merged
 
 The design planned an option compiling every mock as a member of one unit,

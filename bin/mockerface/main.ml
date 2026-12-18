@@ -282,7 +282,8 @@ let cmd =
              a $(b,.mli) or a $(b,.cmi).")
   in
   Cmd.make
-    (Cmd.info "mockerface" ~doc:"Turn signatures into mock modules"
+    (Cmd.info "mockerface" ~version:Version.v
+       ~doc:"Turn signatures into mock modules"
        ~exits:
          Cmd.Exit.
            [

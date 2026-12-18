@@ -1,5 +1,5 @@
 == 1. mockerface on the tools' own interfaces
-mockerface: 12 interfaces, stubs compiled
+mockerface: 13 interfaces, stubs compiled
 otterface: 10 interfaces, stubs compiled
 == 2. mockerface on the dependencies
 compiler-libs.common and unix, closed: 133 interfaces, stubs compiled
@@ -31,7 +31,7 @@ items with no hook: 528, by reason:
      13 its type is polymorphic
 cmdliner: hooks compiled
 == 3. the tools' sources type-check against the mocks only
-type-checked: 39 files
+type-checked: 41 files
 == 4. the tools linked against the stubs of all their dependencies
 mockerface: links; it stops at the first value with no dummy: Fatal error: exception File "deps/ident.ml", line 17, characters 12-18: Assertion failed
 otterface: links; it stops at the first value with no dummy: Fatal error: exception File "deps/ident.ml", line 17, characters 12-18: Assertion failed

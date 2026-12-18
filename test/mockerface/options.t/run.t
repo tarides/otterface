@@ -77,3 +77,8 @@ the mock of Bar.
   $ mockerface deps.mlo -o mocks
   $ ocamlc -c -nocwd -I mocks user.ml && echo sound
   sound
+
+--version prints the release.
+
+  $ mockerface --version
+  0.1.0

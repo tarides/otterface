@@ -9,3 +9,8 @@ Arguments in a file (-args, -args0) are read as the compiler reads them.
   $ printf -- '-I\0.\0foo.ml\0' > args0
   $ otterface -- ocamlc -c -args0 args0
   module Bar : sig val x : int end
+
+--version prints the release.
+
+  $ otterface --version
+  0.1.0

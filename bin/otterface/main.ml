@@ -179,7 +179,7 @@ let cmd =
              with one compiler.")
   in
   Cmd.make
-    (Cmd.info "otterface"
+    (Cmd.info "otterface" ~version:Version.v
        ~doc:"Infer the outerface of an OCaml compilation unit or library"
        ~man:
          [
