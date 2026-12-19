@@ -2,6 +2,25 @@
 
 Completed work, most recent first.
 
+## 2026-12-19: 0.1.1, portable to macOS, FreeBSD, Windows and AFL compilers
+
+opam-repository's CI failed 0.1.0's tests on four kinds of machine. On
+Windows, otterface could not find the compiler: it split `PATH` on `:` and
+looked for `ocamlc`, not `ocamlc.exe`. It now splits on `;` and tries the
+`.exe` name. The tests failed there too: a native compiler's answers end in
+CRLF, which the Cygwin shell keeps in `$(...)`, so the tests read them from
+`test/env.sh` (dune 3.21's `setup_scripts`); paths print with `\`; a fake
+compiler written as a shell script does not run. The dune recipe of
+`doc/mockerface.md` runs `-I $(dirname ...)` through `system`, which dune
+runs with `cmd.exe` on Windows: its test is disabled there, and the
+document says so. On macOS and FreeBSD the tests expected GNU output (`ls`
+errors, `wc` and `uniq -c` padding), and macOS's bash 3.2 could not parse
+the self-test script. On a compiler built for AFL instrumentation,
+`Lazy.force` translates to `CamlinternalLazy.force_gen`, so the outerface
+names that function: the tests now expect the one the compiler calls. CI
+now runs on macOS and Windows too. The opam-2.4 job's segfault was opam's
+own, before otterface's build started.
+
 ## 2026-12-18: Ready for opam
 
 Preparing the 0.1.0 release for opam-repository. The package now requires

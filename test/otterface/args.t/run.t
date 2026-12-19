@@ -13,4 +13,4 @@ Arguments in a file (-args, -args0) are read as the compiler reads them.
 --version prints the release.
 
   $ otterface --version
-  0.1.0
+  0.1.1

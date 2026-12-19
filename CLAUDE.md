@@ -325,7 +325,25 @@ the scratch directory.
   never silently add `+str` and the like.
 - Cram tests list every `.cmi` of `ocamlc -where`; their expected output
   depends on the OCaml minor version. A test must not print the patch
-  version (`ocamlc -version`): print it as `VERSION`, as `options.t` and
-  `errors.t` do.
+  version: print it as `VERSION`, as `options.t` and `errors.t` do.
+- The tests run on Linux, macOS, FreeBSD and Windows (opam-repository's CI
+  runs them all; this repository's CI runs Linux, macOS and Windows), and
+  on compilers configured otherwise (AFL instrumentation calls
+  `CamlinternalLazy.force_gen`, not `force_lazy_block`). So a test:
+  - reads the compiler's answers from `test/env.sh` (`$OCAML_WHERE`,
+    `$OCAML_VERSION`, `$OCAML_AFL`), never `$(ocamlc -where)`: on Windows,
+    a native program ends its lines with CRLF and the Cygwin shell keeps
+    the CR in `$(...)`;
+  - strips `\r` (`tr -d '\r'`) before a `sed` or `grep` anchored at the end
+    of a line of a tool's output, and turns `\` into `/` (`tr '\\' /`) in
+    output naming a path the tool or a stub built (`h\bar.ml` on Windows);
+  - keeps a command's exit status through a pipe with
+    `{ cmd; echo "exit $?"; } 2>&1 | ...`;
+  - runs no shell script as a program (Windows cannot): a fake compiler is
+    an OCaml program compiled with `ocamlc`;
+  - expects no GNU-only output (`ls` errors, `wc -l` and `uniq -c` padding):
+    `test/self/mockerface.sh` formats counts itself, and macOS's `sh` is
+    bash 3.2, which cannot parse a `case` pattern's unbalanced `)` inside
+    `$(...)` (write `(pattern)`).
 - Gitignored: `backlog.md` (the maintainer's), `CLAUDE.local.md` (each
   person's own notes) and `local/`.
