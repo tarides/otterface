@@ -78,19 +78,36 @@ let absolute file =
   else file
 
 let resolve exe =
-  if String.contains exe '/' then absolute exe
+  if String.contains exe '/' || (Sys.win32 && String.contains exe '\\') then
+    absolute exe
   else
     let dirs =
       match Sys.getenv_opt "PATH" with
-      | Some path -> String.split_on_char ':' path
+      | Some path -> String.split_on_char (if Sys.win32 then ';' else ':') path
       | None -> []
     in
+    (* Windows finds [ocamlc] as [ocamlc.exe], and [ocamlc.byte] as
+       [ocamlc.byte.exe]. *)
+    let names =
+      if
+        Sys.win32
+        && not (String.ends_with ~suffix:".exe" (String.lowercase_ascii exe))
+      then [ exe; exe ^ ".exe" ]
+      else [ exe ]
+    in
     match
-      List.find_opt
-        (fun d -> d <> "" && Sys.file_exists (Filename.concat d exe))
+      List.find_map
+        (fun d ->
+          if d = "" then None
+          else
+            List.find_map
+              (fun n ->
+                let file = Filename.concat d n in
+                if Sys.file_exists file then Some file else None)
+              names)
         dirs
     with
-    | Some d -> absolute (Filename.concat d exe)
+    | Some file -> absolute file
     | None -> error "cannot find the compiler %s in PATH" exe
 
 let unit_name file =
