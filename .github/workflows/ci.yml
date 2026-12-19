@@ -9,16 +9,27 @@ on:
 jobs:
   test:
     strategy:
+      fail-fast: false
       matrix:
         # The opam package allows OCaml >= 5.5.0 & < 5.6: its lower bound
-        # and the latest release.
-        ocaml-compiler: ["5.5.0", "5.5.2"]
-    runs-on: ubuntu-latest
+        # and the latest release on Linux, the latest on macOS and Windows,
+        # where opam-repository's CI tests it too.
+        include:
+          - { os: ubuntu-latest, ocaml-compiler: "5.5.0" }
+          - { os: ubuntu-latest, ocaml-compiler: "5.5.2" }
+          - { os: macos-latest, ocaml-compiler: "5.5.2" }
+          - { os: windows-latest, ocaml-compiler: "5.5.2" }
+    runs-on: ${{ matrix.os }}
     steps:
+      # Keep LF line endings on Windows: cram tests compare text exactly.
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v7
       - uses: ocaml/setup-ocaml@v3
         with:
           ocaml-compiler: ${{ matrix.ocaml-compiler }}
       - run: opam install . --deps-only --with-test
       - run: opam exec -- dune build
+      # Also after a failed build, which stops at the first failing rule:
+      # runtest reports every failing test.
       - run: opam exec -- dune runtest
+        if: ${{ !cancelled() }}
