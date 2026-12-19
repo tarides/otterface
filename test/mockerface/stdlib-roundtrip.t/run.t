@@ -1,7 +1,7 @@
 Every Stdlib interface prints to source that recompiles, and printing the
 recompiled interface gives the same text.
 
-  $ W=$(ocamlc -where)
+  $ W=$OCAML_WHERE
   $ n=0; for f in $W/stdlib.cmi $W/stdlib__*.cmi $W/camlinternal*.cmi; do
   >   b=$(basename $f .cmi); n=$((n+1))
   >   mockerface $f -o a/$b 2>/dev/null || echo "does not recompile: $b"

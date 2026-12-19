@@ -4,7 +4,7 @@ Buffer.t, Map.Make(Ord).t re-exported by MoreLabels), a GADT constructor
 whose result type is abstract (Sys.Immediate64.repr), and bytes. Those inside
 a functor raise when it is applied, not at startup.
 
-  $ W=$(ocamlc -where)
+  $ W=$OCAML_WHERE
   $ n=0; for f in $W/stdlib.cmi $W/stdlib__*.cmi $W/camlinternal*.cmi; do
   >   b=$(basename $f .cmi); n=$((n+1))
   >   mockerface --stubs $f -o s/$b 2>> warnings || echo "fails: $b"

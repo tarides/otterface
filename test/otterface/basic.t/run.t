@@ -39,13 +39,13 @@ fields the unit never uses are marked, not removed.
 The outerface is sound: the unit compiles against its mocks alone.
 
   $ mockerface foo.mlo -o mocks
-  $ mkdir real && cp "$(ocamlc -where)/stdlib.cmi" "$(ocamlc -where)/camlinternalFormatBasics.cmi" real/
+  $ mkdir real && cp "$OCAML_WHERE/stdlib.cmi" "$OCAML_WHERE/camlinternalFormatBasics.cmi" real/
   $ ocamlc -c -nostdlib -nocwd -I real -I mocks foo.ml && echo sound
   sound
 
 -v reports progress on standard error.
 
-  $ otterface -v -- ocamlc -c -I . foo.ml 2>&1 >/dev/null | grep -v -e ' items ' -e ' item ' | sed 's/[0-9.]* s$/N s/; s/^otterface: [0-9]* checks/otterface: N checks/'
+  $ otterface -v -- ocamlc -c -I . foo.ml 2>&1 >/dev/null | grep -v -e ' items ' -e ' item ' | tr -d '\r' | sed 's/[0-9.]* s$/N s/; s/^otterface: [0-9]* checks/otterface: N checks/'
   otterface: starting from 8 mocks (seeded, outlined)
   otterface: N checks in N s
 

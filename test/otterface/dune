@@ -1,2 +1,3 @@
 (cram
- (deps %{bin:otterface} %{bin:mockerface}))
+ (deps %{bin:otterface} %{bin:mockerface})
+ (setup_scripts ../env.sh))

@@ -342,7 +342,8 @@ mockerface: error: `d1/mockerface_runtime.cmi` is not this mockerface's runtime 
 Under dune, the directories are `(wrapped false)` libraries, the second
 depending on the first. The first is compiled with `-no-keep-locs`; the
 rule that makes the second passes `-I` on the directory of the first's
-compiled runtime:
+compiled runtime, through a POSIX shell (`system`; on Windows, dune runs
+`system` with `cmd.exe`, where this rule does not work):
 
 ```
 ; d1/dune

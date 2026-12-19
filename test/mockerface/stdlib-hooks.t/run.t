@@ -2,7 +2,7 @@ Hooks for every Stdlib interface compile, except Stdlib and
 CamlinternalFormatBasics, which the hooks depend on. The items with no hook
 (operators, polymorphic values) and the values with no dummy are named.
 
-  $ W=$(ocamlc -where)
+  $ W=$OCAML_WHERE
   $ n=0; for f in $W/stdlib__*.cmi $W/camlinternal*.cmi; do
   >   b=$(basename $f .cmi)
   >   [ $b = camlinternalFormatBasics ] && continue

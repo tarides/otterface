@@ -14,7 +14,7 @@ opening Stdlib: here Option is the sibling, not Stdlib.Option.
   module Option : sig type t end
   module A : sig val f : Option.t -> unit end
   $ mockerface foo.mlo -o mocks
-  $ mkdir real && cp "$(ocamlc -where)/stdlib.cmi" "$(ocamlc -where)/camlinternalFormatBasics.cmi" real/
+  $ mkdir real && cp "$OCAML_WHERE/stdlib.cmi" "$OCAML_WHERE/camlinternalFormatBasics.cmi" real/
   $ ocamlc -c -nostdlib -nocwd -I real -I mocks foo.ml && echo compiles
   compiles
 

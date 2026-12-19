@@ -56,9 +56,9 @@ the same name has no source form.
 An input is never overwritten by its mock.
 
   $ printf '(* keep *)\nval x : int\n' > keep.mli
-  $ mockerface keep.mli -o .
+  $ { mockerface keep.mli -o .; echo "exit $?"; } 2>&1 | tr '\\' /
   mockerface: error: ./keep.mli would be overwritten by its mock
-  [1]
+  exit 1
   $ cat keep.mli
   (* keep *)
   val x : int
@@ -77,7 +77,7 @@ need themselves, and for mockerface's own names.
   Usage: mockerface [--help] [OPTION]… INPUT…
   mockerface: --stubs and --hooks cannot be given together
   [124]
-  $ cp "$(ocamlc -where)/stdlib.cmi" .
+  $ cp "$OCAML_WHERE/stdlib.cmi" .
   $ mockerface --hooks stdlib.cmi -o out
   mockerface: error: Stdlib (stdlib.cmi) cannot be given hooks: the hooks depend on it
   [1]

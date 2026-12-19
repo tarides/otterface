@@ -13,12 +13,12 @@ modules that call each other. They are mocked when the unit needs them.
   > end
   > EOF
   $ otterface -o foo.mlo -- ocamlc -c foo.ml
-  $ grep '^module' foo.mlo
-  module CamlinternalLazy : sig val force_lazy_block : 'a lazy_t -> 'a end
-  module CamlinternalOO :
-  module Stdlib__Obj : sig type t end
-  module CamlinternalMod :
+  $ sed -n 's/^module \([A-Za-z_]*\) .*/\1/p' foo.mlo
+  CamlinternalLazy
+  CamlinternalOO
+  Stdlib__Obj
+  CamlinternalMod
   $ mockerface foo.mlo -o mocks
-  $ mkdir real && cp "$(ocamlc -where)/stdlib.cmi" "$(ocamlc -where)/camlinternalFormatBasics.cmi" real/
+  $ mkdir real && cp "$OCAML_WHERE/stdlib.cmi" "$OCAML_WHERE/camlinternalFormatBasics.cmi" real/
   $ ocamlc -c -nostdlib -nocwd -I real -I mocks foo.ml && echo compiles
   compiles

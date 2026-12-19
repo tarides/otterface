@@ -4,7 +4,7 @@ Ident does not compile (seeding breaks the Hashtbl.Make inside it), nor do
 those of Stdlib__Format and Identifiable: each is taken whole, alone, and
 the others start seeded or outlined.
 
-  $ W=$(ocamlc -where)
+  $ W=$OCAML_WHERE
   $ echo 'let p = Path.name (Path.Pident (Ident.create_local "x"))' > main.ml
   $ mkdir objs
   $ otterface -v -o main.mlo -- ocamlc \

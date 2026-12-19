@@ -4,4 +4,13 @@
    (../faithful/faithful.exe as faithful))))
 
 (cram
- (deps %{bin:mockerface} %{bin:faithful}))
+ (deps %{bin:mockerface} %{bin:faithful})
+ (setup_scripts ../env.sh))
+
+; The dune recipe of doc/mockerface.md passes -I through (system ...), a
+; POSIX shell, which dune does not have on Windows.
+
+(cram
+ (applies_to hooks-dune)
+ (enabled_if
+  (<> %{os_type} Win32)))

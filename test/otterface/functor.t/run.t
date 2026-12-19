@@ -38,7 +38,7 @@ longer match. compare stays although the unit never calls it.
       end
   end
   $ mockerface foo.mlo -o mocks
-  $ mkdir real && cp "$(ocamlc -where)/stdlib.cmi" "$(ocamlc -where)/camlinternalFormatBasics.cmi" real/
+  $ mkdir real && cp "$OCAML_WHERE/stdlib.cmi" "$OCAML_WHERE/camlinternalFormatBasics.cmi" real/
   $ ocamlc -c -nostdlib -nocwd -I real -I mocks foo.ml && echo sound
   sound
 

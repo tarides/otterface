@@ -13,7 +13,7 @@ The unit's own interface makes demands too: here, Bar.t.
   module Bar : sig type t val make : int -> t end
   $ mockerface foo.mlo -o mocks
   $ mkdir out
-  $ mkdir real && cp "$(ocamlc -where)/stdlib.cmi" "$(ocamlc -where)/camlinternalFormatBasics.cmi" real/
+  $ mkdir real && cp "$OCAML_WHERE/stdlib.cmi" "$OCAML_WHERE/camlinternalFormatBasics.cmi" real/
   $ ocamlc -c -nostdlib -nocwd -I real -I mocks -o out/foo.cmi foo.mli
   $ ocamlc -c -nostdlib -nocwd -I real -I mocks -cmi-file out/foo.cmi -o out/foo.cmo foo.ml && echo sound
   sound

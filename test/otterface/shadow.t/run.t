@@ -16,6 +16,6 @@ so the unit resolves its names the same way.
   module Bar : sig type h = (string * Stdlib__Digest.t) list val v : h end
   module Stdlib__List : sig val map : ('a -> 'b) -> 'a list -> 'b list end
   $ mockerface foo.mlo -o mocks
-  $ mkdir real && cp "$(ocamlc -where)/stdlib.cmi" "$(ocamlc -where)/camlinternalFormatBasics.cmi" real/
+  $ mkdir real && cp "$OCAML_WHERE/stdlib.cmi" "$OCAML_WHERE/camlinternalFormatBasics.cmi" real/
   $ ocamlc -c -nostdlib -nocwd -I real -I mocks foo.ml && echo compiles
   compiles

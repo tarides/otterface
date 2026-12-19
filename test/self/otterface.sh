@@ -29,10 +29,18 @@
 # Run it with: opam exec -- dune build @selftest (quick) or @selftest-full
 set -eu
 
-case $1 in /*) mockerface=$1 ;; *) mockerface=$(pwd)/$1 ;; esac
-case $2 in /*) otterface=$2 ;; *) otterface=$(pwd)/$2 ;; esac
-root=$(cd "$3" && pwd)
-cmdliner=$(cd "$(dirname "$4")" && pwd)
+# The current directory as the tools can read it: under Cygwin (Windows),
+# with a drive letter, not as /cygdrive/d/...
+if command -v cygpath > /dev/null 2>&1; then
+  here() { cygpath -m "$(pwd)"; }
+else
+  here() { pwd; }
+fi
+abs() { echo "$(cd "$(dirname "$1")" && here)/$(basename "$1")"; }
+mockerface=$(abs "$1")
+otterface=$(abs "$2")
+root=$(cd "$3" && here)
+cmdliner=$(cd "$(dirname "$4")" && here)
 scope=$5
 case $scope in
   quick | full) ;;
@@ -41,10 +49,10 @@ case $scope in
     exit 2
     ;;
 esac
-stdlib=$(ocamlc -where)
+stdlib=$(ocamlc -where | tr -d '\r')
 cl=$stdlib/compiler-libs
 
-work=$(mktemp -d)
+work=$(cd "$(mktemp -d)" && here)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
 
@@ -121,7 +129,7 @@ outerface() { # src obj open prefix dir...
     -o "out-$key/$unit.cmo" -impl "$root/$src" ||
     fail "step 5: $src against its mocks"
   echo "$src: $(grep -c '^module' "mlo/$key.mlo") modules," \
-    "$(wc -l < "mlo/$key.mlo") lines, $(($(date +%s) - start)) s"
+    "$(wc -l < "mlo/$key.mlo" | awk '{ print $1 }') lines, $(($(date +%s) - start)) s"
 }
 
 # A library under BASE: the commands of its alias module and of some of its
@@ -159,7 +167,7 @@ library() { # step base alias-module obj prefix "sources" dir...
     echo "$b.ml"
     if [ -f "$base/$dir/$b.mli" ]; then echo "$b.mli"; fi
   done)
-  for f in $(cd "$base/$dir" && ocamldep -sort $files); do
+  for f in $(cd "$base/$dir" && ocamldep -sort $files | tr -d '\r'); do
     b=$(basename "$f" | sed 's/\.mli*$//')
     unit=$prefix$(capitalize "$b")
     case $f in
@@ -174,8 +182,8 @@ library() { # step base alias-module obj prefix "sources" dir...
           fail "step $step: $dir/$f against its mocks" ;;
     esac
   done
-  echo "$open ($(echo $srcs | wc -w) units): $(grep -c '^module' "mlo/lib-$lc.mlo") modules," \
-    "$(wc -l < "mlo/lib-$lc.mlo") lines, $(($(date +%s) - start)) s"
+  echo "$open ($(echo $srcs | wc -w | awk '{ print $1 }') units): $(grep -c '^module' "mlo/lib-$lc.mlo") modules," \
+    "$(wc -l < "mlo/lib-$lc.mlo" | awk '{ print $1 }') lines, $(($(date +%s) - start)) s"
 }
 
 if [ "$scope" = full ]; then

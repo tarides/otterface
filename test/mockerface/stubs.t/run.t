@@ -20,9 +20,9 @@ value inside the functor Make2 raises only when Make2 is applied.
   baz.ml
   baz.mli
   $ ocamlc -I mocks mocks/baz.cmo mocks/bar.cmo foo.ml -o foo.byte
-  $ ./foo.byte
+  $ { ./foo.byte; echo "exit $?"; } 2>&1 | tr '\\' /
   Fatal error: exception File "mocks/bar.ml", line 20, characters 13-19: Assertion failed
-  [2]
+  exit 2
 
 Without those values, the program runs: functions raise when called,
 externals and dummy values work.
@@ -32,7 +32,7 @@ externals and dummy values work.
   $ mockerface --stubs baz.mli quiet/bar.mli -o quiet_mocks
   mockerface: warning: no value for Bar.Make2(Y).v : Y.t; it raises Assert_failure when Bar.Make2 is applied
   $ ocamlc -I quiet_mocks quiet_mocks/baz.cmo quiet_mocks/bar.cmo foo.ml -o foo.byte
-  $ ./foo.byte
+  $ ./foo.byte | tr '\\' /
   started
   Bar.f: raised File "quiet_mocks/bar.ml", line 11, characters 29-35: Assertion failed
   Bar.g: raised File "quiet_mocks/bar.ml", line 12, characters 10-16: Assertion failed
@@ -50,7 +50,7 @@ externals and dummy values work.
 The same stubs compile natively.
 
   $ ocamlopt -w -a -I quiet_mocks quiet_mocks/baz.ml quiet_mocks/bar.ml foo.ml -o foo.exe
-  $ ./foo.exe | head -3
+  $ ./foo.exe | head -3 | tr '\\' /
   started
   Bar.f: raised File "quiet_mocks/bar.ml", line 11, characters 29-35: Assertion failed
   Bar.g: raised File "quiet_mocks/bar.ml", line 12, characters 10-16: Assertion failed

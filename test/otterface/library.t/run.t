@@ -80,7 +80,7 @@ path, where a missing Stdlib__X mock would be found).
 
   $ mockerface mylib.mlo -o mocks
   $ mkdir real out
-  $ cp "$(ocamlc -where)/stdlib.cmi" "$(ocamlc -where)/camlinternalFormatBasics.cmi" real/
+  $ cp "$OCAML_WHERE/stdlib.cmi" "$OCAML_WHERE/camlinternalFormatBasics.cmi" real/
   $ ocamlc -c -nostdlib -nocwd -I real -I mocks -I out -no-alias-deps -w -49 -o out/mylib.cmo mylib.ml
   $ ocamlc -c -nostdlib -nocwd -I real -I mocks -I out -no-alias-deps -open Mylib -o out/mylib__A.cmi mylib__A.mli
   $ ocamlc -c -nostdlib -nocwd -I real -I mocks -I out -no-alias-deps -open Mylib -cmi-file out/mylib__A.cmi -o out/mylib__A.cmo mylib__A.ml

@@ -35,7 +35,7 @@ by its applications; a behaviour is a functor over its parameter.
 
   $ ocamlc -I h h/mockerface_runtime.cmo h/mockerface_hooks__Baz.cmo h/baz.cmo \
   >   h/mockerface_hooks__Bar.cmo fixture.ml h/bar.cmo test.ml -o test.byte
-  $ ./test.byte
+  $ ./test.byte | tr '\\' /
   f: raised Mockerface_runtime.Unconfigured("Bar.f")
   f returns 3
   f computes 40
@@ -92,9 +92,9 @@ dummy can build.
 
   $ ocamlc -I h h/mockerface_runtime.cmo h/mockerface_hooks__Baz.cmo h/baz.cmo \
   >   h/mockerface_hooks__Bar.cmo h/bar.cmo -o nofixture.byte
-  $ ./nofixture.byte
+  $ { ./nofixture.byte; echo "exit $?"; } 2>&1 | tr '\\' /
   Fatal error: exception Assert_failure("h/bar.ml", 17, 89)
-  [2]
+  exit 2
 
 Other shapes: private row types, extensions with parameters, module types,
 a polymorphic parameter, functors.

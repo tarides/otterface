@@ -34,18 +34,25 @@
 #                installed libraries, whose directories hold their interfaces
 set -eu
 
-abs() { case $1 in /*) echo "$1" ;; *) echo "$(pwd)/$1" ;; esac; }
+# The current directory as the tools can read it: under Cygwin (Windows),
+# with a drive letter, not as /cygdrive/d/...
+if command -v cygpath > /dev/null 2>&1; then
+  here() { cygpath -m "$(pwd)"; }
+else
+  here() { pwd; }
+fi
+abs() { echo "$(cd "$(dirname "$1")" && here)/$(basename "$1")"; }
 mockerface=$(abs "$1")
 faithful=$(abs "$2")
-root=$(cd "$3" && pwd)
-cl=$(cd "$(dirname "$4")" && pwd)
-unix=$(cd "$(dirname "$5")" && pwd)
-cmdliner=$(cd "$(dirname "$6")" && pwd)
+root=$(cd "$3" && here)
+cl=$(cd "$(dirname "$4")" && here)
+unix=$(cd "$(dirname "$5")" && here)
+cmdliner=$(cd "$(dirname "$6")" && here)
 ocamlcommon=$cl/$(basename "$4")
 unix_cma=$unix/$(basename "$5")
 cmdliner_cma=$cmdliner/$(basename "$6")
 
-work=$(mktemp -d)
+work=$(cd "$(mktemp -d)" && here)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
 
@@ -54,12 +61,25 @@ fail() {
   exit 1
 }
 
+# The number of lines of standard input, unpadded (BSD wc pads it).
+lines() { wc -l | awk '{ print $1 }'; }
+
+# Each distinct line of standard input with its count, in GNU uniq -c's
+# format, which BSD uniq -c pads differently.
+count_lines() {
+  sort | uniq -c | awk '{ n = $1; sub(/^ *[0-9]+ /, ""); printf "%7d %s\n", n, $0 }'
+}
+
+# A native Windows tool ends its lines with CRLF; a Cygwin shell keeps the
+# CR. Its output, without it.
+nocr() { tr -d '\r'; }
+
 # Unit name to file base name: lowercase the first letter.
 file_base() { printf '%s\n' "$1" | awk '{ print tolower(substr($0, 1, 1)) substr($0, 2) }'; }
 
 # The compilation units of a library archive, as .cmi files in its directory.
 units() { # archive
-  ocamlobjinfo "$1" | awk '/^Unit name: / { print $3 }' |
+  ocamlobjinfo "$1" | nocr | awk '/^Unit name: / { print $3 }' |
     while read -r unit; do
       cmi=$(dirname "$1")/$(file_base "$unit").cmi
       if [ -f "$cmi" ]; then echo "$cmi"; fi
@@ -68,7 +88,7 @@ units() { # archive
 
 # The interfaces a .cmi imports.
 imports() {
-  ocamlobjinfo "$1" |
+  ocamlobjinfo "$1" | nocr |
     awk '/^Interfaces imported/ { on = 1; next } /^[^ \t]/ { on = 0 } on { print $2 }'
 }
 
@@ -89,9 +109,9 @@ own() { # name dir... (the stubs go to own-NAME)
   name=$1
   shift
   cmis=$(for d in "$@"; do ls "$d"/*.cmi; done)
-  n_cmis=$(echo "$cmis" | wc -l)
+  n_cmis=$(echo "$cmis" | lines)
   stubs "own-$name" -I "$cl" -I "$cmdliner" -I "$unix" -I "$sig" $cmis
-  n=$(ls "own-$name"/*.cmo | wc -l)
+  n=$(ls "own-$name"/*.cmo | lines)
   [ "$n" -eq "$n_cmis" ] || fail "step 1: $n stubs of $n_cmis $name interfaces"
   echo "$name: $n_cmis interfaces, stubs compiled"
   cat "own-$name.warnings"
@@ -115,17 +135,17 @@ while :; do
   [ "$next" = "$deps" ] && break
   deps=$next
 done
-n_deps=$(echo "$deps" | wc -l)
+n_deps=$(echo "$deps" | lines)
 stubs deps $deps
-n=$(ls deps/*.cmo | wc -l)
+n=$(ls deps/*.cmo | lines)
 [ "$n" -eq "$n_deps" ] || fail "step 2: $n stubs of $n_deps interfaces"
 echo "compiler-libs.common and unix, closed: $n_deps interfaces, stubs compiled"
 echo "values with no dummy: $(grep -c warning deps.warnings || true), by module:"
 sed -n 's/^mockerface: warning: no value for \([^.]*\)\..*/\1/p' deps.warnings |
-  sort | uniq -c
+  count_lines
 cmdliner_cmis=$(units "$cmdliner_cma")
 stubs cmdliner $cmdliner_cmis
-[ "$(ls cmdliner/*.cmo | wc -l)" -eq "$(echo "$cmdliner_cmis" | wc -l)" ] ||
+[ "$(ls cmdliner/*.cmo | lines)" -eq "$(echo "$cmdliner_cmis" | lines)" ] ||
   fail "step 2: stubs of cmdliner"
 echo "cmdliner: stubs compiled"
 
@@ -152,13 +172,13 @@ hooks() { # dir mockerface-argument...
     { cat "$dir.warnings" >&2; fail "mockerface --hooks into $dir"; }
 }
 hooks hooks $deps
-n=$(ls hooks/mockerface_hooks__*.cmo | wc -l)
+n=$(ls hooks/mockerface_hooks__*.cmo | lines)
 [ "$n" -eq "$n_deps" ] || fail "step 2d: $n hook modules of $n_deps interfaces"
 echo "compiler-libs.common and unix: $n_deps interfaces, hooks compiled"
 echo "items with no hook: $(grep -c 'no hook for' hooks.warnings || true), by reason:"
 sed -n 's/^mockerface: warning: no hook for .* (\([^()]*\)); it .*/\1/p' hooks.warnings |
   sed 's/^\([^ ]*\) is applied to a functor.*/a module applied to a functor/' |
-  sort | uniq -c
+  count_lines
 hooks hooks-cmdliner $cmdliner_cmis
 echo "cmdliner: hooks compiled"
 
@@ -174,7 +194,7 @@ for l in $libs; do
   done > "sources/${l%%:*}.ml"
   cp "$root/${l#*:}"/*.ml "$root/${l#*:}"/*.mli sources/
 done
-order=$(cd sources && ocamldep -sort -I . *.mli *.ml)
+order=$(cd sources && ocamldep -sort -I . *.mli *.ml | nocr)
 # Compile them in DIR against the -I directories given, and make an archive
 # of each library, which only links the units used, as dune links libraries.
 compile() { # dir -I...
@@ -187,7 +207,8 @@ compile() { # dir -I...
   for l in $libs; do
     names="$(cd "$root/${l#*:}" && echo *.ml) ${l%%:*}.ml"
     ocamlc -a -o "${l%%:*}.cma" $(for f in $order; do
-      case " $names " in *" $f "*) echo "${f%.ml}.cmo" ;; esac
+      # (*...): bash 3.2, macOS's sh, cannot parse an unbalanced ) here.
+      case " $names " in (*" $f "*) echo "${f%.ml}.cmo" ;; esac
     done)
   done
   for t in mockerface otterface; do
@@ -212,12 +233,13 @@ compile typed -I "$work/deps" -I "$work/cmdliner"
 echo "type-checked: $(($(echo $order | wc -w) + 2)) files"
 
 echo "== 4. the tools linked against the stubs of all their dependencies"
-deps_order=$(cd deps && ocamldep -sort -I . *.ml | tr ' ' '\n' |
+deps_order=$(cd deps && ocamldep -sort -I . *.ml | nocr | tr ' ' '\n' |
   sed -n 's/\.ml$/.cmo/p')
 (cd deps && ocamlc -a -o ../deps.cma $deps_order ../cmdliner/*.cmo)
 for t in mockerface otterface; do
   link "$t-stubs.byte" typed $t deps.cma
-  out=$(./"$t-stubs.byte" --help 2>&1 | head -1 || true)
+  # The location names deps\ident.ml on Windows.
+  out=$(./"$t-stubs.byte" --help 2>&1 | head -1 | nocr | tr '\\' / || true)
   case $out in
     *"Assertion failed"*) ;;
     *) fail "step 4: $t does not stop at a stub: $out" ;;
@@ -227,7 +249,7 @@ done
 
 echo "== 4b. the tools on the real compiler-libs, stubs of cmdliner and unix"
 stubs cli $(echo "$deps" | grep "^$unix/") $cmdliner_cmis
-cli_order=$(cd cli && ocamldep -sort -I . *.ml | tr ' ' '\n' |
+cli_order=$(cd cli && ocamldep -sort -I . *.ml | nocr | tr ' ' '\n' |
   sed -n 's/\.ml$/.cmo/p')
 (cd cli && ocamlc -a -o ../cli.cma $cli_order)
 compile real-cl -I "$work/cli" -I "$cl"
@@ -235,7 +257,7 @@ for t in mockerface otterface; do
   link "$t-cli.byte" real-cl $t -I "$cl" "$ocamlcommon" cli.cma
   out=$(./"$t-cli.byte" --help 2>&1 | head -1 || true)
   case $out in
-    *cli/cmdliner.ml*"Assertion failed"*) ;;
+    *cli[/\\]cmdliner.ml*"Assertion failed"*) ;;
     *) fail "step 4b: $t does not stop at a stub of Cmdliner: $out" ;;
   esac
   echo "$t: links and starts; it stops at its first call to a stub of Cmdliner"

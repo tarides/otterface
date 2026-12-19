@@ -10,7 +10,7 @@ Abstracting a type keeps the real variance when a coercion needs it.
   $ cat foo.mlo
   module Bar : sig type +'a t val v : < m: int  ;n: int   >  t end
   $ mockerface foo.mlo -o mocks
-  $ mkdir real && cp "$(ocamlc -where)/stdlib.cmi" "$(ocamlc -where)/camlinternalFormatBasics.cmi" real/
+  $ mkdir real && cp "$OCAML_WHERE/stdlib.cmi" "$OCAML_WHERE/camlinternalFormatBasics.cmi" real/
   $ ocamlc -c -nostdlib -nocwd -I real -I mocks foo.ml && echo sound
   sound
 

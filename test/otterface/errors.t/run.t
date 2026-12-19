@@ -36,7 +36,8 @@ compiler.
   $ otterface -- ocamlc -c foo.ml -- ocamlc -c -o foo.cmo foo.ml
   otterface: error: two commands compile the unit Foo
   [1]
-  $ otterface -- ocamlc -c foo.ml -- ocamlc.byte -c baz.ml 2>&1 | sed 's|/[^ ]*/||g'
+  $ otterface -- ocamlc -c foo.ml -- ocamlc.byte -c baz.ml 2>&1 |
+  >   tr -d '\r' | tr '\\' / | sed -e 's|[^ ]*/||g' -e 's/\.exe//g'
   otterface: error: the commands run different compilers: ocamlc and ocamlc.byte
 
 The commands of a library must see the same interface of each unit.
@@ -47,9 +48,9 @@ The commands of a library must see the same interface of each unit.
   $ ocamlc -c a/ext.mli && ocamlc -c b/ext.mli
   $ printf 'let u = Ext.x\n' > u1.ml
   $ printf 'let v = Ext.x\n' > u2.ml
-  $ otterface -- ocamlc -c -I a u1.ml -- ocamlc -c -I b u2.ml
+  $ { otterface -- ocamlc -c -I a u1.ml -- ocamlc -c -I b u2.ml; echo "exit $?"; } 2>&1 | tr '\\' /
   otterface: error: the commands see two interfaces of Ext: a/ext.cmi and b/ext.cmi
-  [1]
+  exit 1
 
 The command must succeed.
 
@@ -63,15 +64,14 @@ The command must succeed.
   Hint:    Did you mean Parsing?
   [1]
 
-A compiler of another version is refused. The version the tool was built with
-is printed as VERSION, so that the test passes with any OCaml 5.5.x.
+A compiler of another version is refused. The fake compiler is an OCaml
+program, which Windows can run, and the version the tool was built with is
+printed as VERSION, so that the test passes with any OCaml 5.5.x.
 
-  $ cat > fake <<'EOF'
-  > #!/bin/sh
-  > echo 4.14.0
-  > EOF
-  $ chmod +x fake
-  $ { otterface -- ./fake -c foo.ml; echo "exit $?"; } 2>&1 |
-  >   sed "s/OCaml $(ocamlc -version)\$/OCaml VERSION/"
-  otterface: error: $TESTCASE_ROOT/fake -version printed "4.14.0", but otterface was built with OCaml VERSION
+  $ printf 'let () = print_endline "4.14.0"\n' > fake.ml
+  $ ocamlc -o fake.exe fake.ml
+  $ { otterface -- ./fake.exe -c foo.ml; echo "exit $?"; } 2>&1 |
+  >   tr -d '\r' | sed -e "s/OCaml $OCAML_VERSION\$/OCaml VERSION/" \
+  >     -e 's/error: .*fake\.exe -version/error: FAKE -version/'
+  otterface: error: FAKE -version printed "4.14.0", but otterface was built with OCaml VERSION
   exit 1

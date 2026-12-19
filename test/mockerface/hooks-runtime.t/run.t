@@ -68,12 +68,11 @@ written.
 
   $ echo 'let extra = 0' >> e1/mockerface_runtime.ml
   $ ocamlc -c -no-keep-locs e1/mockerface_runtime.ml
-  $ mockerface --hooks -I e1 bar.mli -o d3
+  $ { mockerface --hooks -I e1 bar.mli -o d3; echo "exit $?"; } 2>&1 | tr '\\' /
   mockerface: error: `e1/mockerface_runtime.cmi` is not this mockerface's runtime (another version, edited, or compiled without -no-keep-locs); regenerate `e1` or drop `-I e1`
-  [1]
-  $ ls d3
-  ls: cannot access 'd3': No such file or directory
-  [2]
+  exit 1
+  $ test -e d3 || echo "no d3"
+  no d3
 
 Two directories made without -I each hold a runtime: they do not link
 together.
@@ -103,9 +102,8 @@ A run into d1 without --hooks removes the runtime it wrote: d2 no longer
 links.
 
   $ mockerface --stubs baz.mli -o d1
-  $ ls d1/mockerface_runtime.* 2>&1
-  ls: cannot access 'd1/mockerface_runtime.*': No such file or directory
-  [2]
+  $ ls d1 | grep mockerface_runtime
+  [1]
   $ ocamlc -I d1 -I d2 d1/mockerface_runtime.cmo d1/mockerface_hooks__Baz.cmo \
   >   d1/baz.cmo d2/mockerface_hooks__Bar.cmo d2/bar.cmo test.cmo -o test.byte
   File "_none_", line 1:
