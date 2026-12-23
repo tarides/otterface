@@ -210,27 +210,73 @@ let iterator acc =
     open_declaration;
   }
 
-(* Item by item, each without an environment like any other fact: printing a
-   signature extends the environment after its first item, and the compiler
-   then rewrites [Mylib__B] as [Mylib.B] when the load path of this process
-   holds a [Mylib] (the alias module of a dune library, compiled before),
-   which differs between the reference and a check. A class is printed with
-   its ghost items. *)
-let print_signature sg =
-  let groups = List.of_seq (Signature_group.seq sg) in
-  List.concat_map
-    (fun (g : Signature_group.rec_group) ->
+(* Item by item, each without an environment like any other fact, at every
+   depth: printing a signature extends the environment after its first item,
+   and the compiler then rewrites [Mylib__B] as [Mylib.B] when the load path
+   of this process holds a [Mylib] (the alias module of a dune library,
+   compiled before), and [Stdlib__Set] as [Stdlib.Set], printed [Set] unless
+   a module [Set] came before: both differ between the reference and a
+   check. So a submodule, a module type and a functor are printed here, down
+   to their items. A class is printed with its ghost items. *)
+let rec print_signature sg =
+  List.of_seq (Signature_group.seq sg)
+  |> List.concat_map (fun (g : Signature_group.rec_group) ->
       let items = Signature_group.rec_items g.group in
       if
         g.pre_ghosts = []
         && List.for_all
              (fun (i : Signature_group.sig_item) -> i.post_ghosts = [])
              items
-      then List.map (fun (i : Signature_group.sig_item) -> [ i.src ]) items
-      else [ g.pre_ghosts @ List.concat_map Signature_group.flatten items ])
-    groups
-  |> List.map (print Printtyp.signature)
+      then
+        match items with
+        | { src = Sig_module (_, _, _, (Trec_first | Trec_next), _); _ } :: _ ->
+            [
+              String.concat " "
+                (List.map
+                   (fun (i : Signature_group.sig_item) -> print_item i.src)
+                   items);
+            ]
+        | _ ->
+            List.map
+              (fun (i : Signature_group.sig_item) -> print_item i.src)
+              items
+      else
+        [
+          print Printtyp.signature
+            (g.pre_ghosts @ List.concat_map Signature_group.flatten items);
+        ])
   |> String.concat " "
+
+and print_item (item : Types.signature_item) =
+  match item with
+  | Sig_module (id, _, md, rs, _) when has_signature md.md_type ->
+      let keyword =
+        match rs with
+        | Trec_not -> "module"
+        | Trec_first -> "module rec"
+        | Trec_next -> "and"
+      in
+      Printf.sprintf "%s %s : %s" keyword (Ident.name id)
+        (print_modtype md.md_type)
+  | Sig_modtype (id, { mtd_type = Some mty; _ }, _) when has_signature mty ->
+      Printf.sprintf "module type %s = %s" (Ident.name id) (print_modtype mty)
+  | item -> print Printtyp.signature [ item ]
+
+and has_signature : Types.module_type -> bool = function
+  | Mty_signature _ -> true
+  | Mty_functor (Named (_, arg), result) ->
+      has_signature arg || has_signature result
+  | Mty_functor (Unit, result) -> has_signature result
+  | Mty_ident _ | Mty_alias _ -> false
+
+and print_modtype : Types.module_type -> string = function
+  | Mty_signature sg -> "sig " ^ print_signature sg ^ " end"
+  | Mty_functor (Unit, result) -> "functor () -> " ^ print_modtype result
+  | Mty_functor (Named (id, arg), result) ->
+      Printf.sprintf "functor (%s : %s) -> %s"
+        (match id with Some id -> Ident.name id | None -> "_")
+        (print_modtype arg) (print_modtype result)
+  | (Mty_ident _ | Mty_alias _) as mty -> print Printtyp.modtype mty
 
 let read file =
   (* [Path.name] and [Printtyp] escape a keyword name ([\#lsl]) only once the

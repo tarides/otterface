@@ -2,6 +2,17 @@
 
 Completed work, most recent first.
 
+## 2026-12-23: Nested signatures print item by item in the facts (#4)
+
+A submodule named like a Stdlib module, before an item naming that
+module's type (`module Set = struct module Set = Set.Make (Int) include Set
+end`, as in re's `Pmark`), made otterface stop. The facts printed a nested
+signature whole, and Printtyp, once the environment held its first item,
+rewrote `Stdlib__Set` as `Stdlib.Set` whenever the process could load
+`stdlib.cmi`: in the checks, not in the reference. Submodules, functors and
+module types are now printed down to their items, each without an
+environment, as the top level already was.
+
 ## 2026-12-23: Aliases in an arrow's result keep their parentheses (#6)
 
 The compiler's `Pprintast` prints `'a -> (< m : 'b > as 'b)` without its

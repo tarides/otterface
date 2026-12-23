@@ -307,10 +307,12 @@ Rules, each from a real failure:
 - the unit's `.mli` is walked too: a name only the interface uses must
   resolve as before;
 - the fingerprint prints every fact without an environment, the unit's
-  signature item by item: printing a whole signature extends the
-  environment, and the compiler then rewrites `Mylib__B` as `Mylib.B`
-  whenever this process's load path holds a `Mylib`, which differs between
-  the reference and a check;
+  signature item by item at every depth (submodules, functors, module
+  types): printing a whole signature extends the environment, and the
+  compiler then rewrites `Mylib__B` as `Mylib.B` whenever this process's
+  load path holds a `Mylib`, and `Stdlib__Set` as `Stdlib.Set` (printed
+  `Set` unless a module `Set` came before), which differs between the
+  reference and a check;
 - an import without a CRC (`Walk.aliases`) is a module alias that
   `-no-alias-deps` never loaded: it is not mocked, since nothing in it
   reached the unit, a dune alias module's siblings can mention units its own
