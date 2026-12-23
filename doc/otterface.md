@@ -95,6 +95,11 @@ the `.mlo` shows which C functions the unit can reach through its
 dependencies. Mockerface turns it into a `val` when it mocks the `.mlo`, so
 the mocks never need the C function.
 
+The unit's own `external` declarations are not part of its outerface,
+which only says what it uses from other modules. The C functions a unit
+declares are listed by `ocamlobjinfo foo.cmo`, under "Primitives declared
+in this module".
+
 ## How it works
 
 Otterface compiles the unit as given (its `.mli` first, if there is one next

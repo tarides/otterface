@@ -2,6 +2,15 @@
 
 Completed work, most recent first.
 
+## 2026-12-23: The `.mlo` and a unit's own C functions (#8)
+
+doc/otterface.md now says that a unit's own `external` declarations are not
+part of its outerface, which only says what it uses from other modules, and
+that `ocamlobjinfo` lists the C functions a unit declares. With the
+externals of dependencies kept in the `.mlo`, the two together answer which
+C functions a library can call, as a security advisory against a C
+function asks.
+
 ## 2026-12-23: otterface keeps the C externals of dependencies (#5)
 
 A unit whose signature copies a C external of a dependency (`include A`,
