@@ -9,9 +9,9 @@ otterface [-o FILE] [-v] [--mock-stdlib] [--source-names] -- COMPILE-COMMAND... 
 ```
 
 Give it the command that compiles the unit, after `--`, as dune runs it
-(`dune rules` prints it) or as you would type it; several commands give
-[a library's outerface](#a-librarys-outerface). `otterface --help` lists
-the options.
+(see [commands from dune](#commands-from-dune)) or as you would type it;
+several commands give [a library's outerface](#a-librarys-outerface).
+`otterface --help` lists the options.
 
 ## Checking an outerface
 
@@ -66,6 +66,30 @@ ocamlc -c -nostdlib -nocwd -I real -I mocks -I out -no-alias-deps -open Mylib -o
 A unit the alias module is not given for is a dependency like any other,
 mocked. A unit is mocked apart and seen through `-H` (see below) when some
 command reaches it through `-H` and none through `-I`.
+
+## Commands from dune
+
+Since dune 3.22, every build records the processes it runs in
+`_build/trace.csexp`, and `dune trace commands` prints them as shell
+commands. The commands of a library are the `ocamlc` commands that compile
+an implementation (`-c -impl`) into its object directory,
+`.<library>.objs/byte/`, the alias module (`<library>.ml-gen`) first and
+preprocessed units (`foo.pp.ml`) included. Its interfaces (`-c -intf`) are
+left out: otterface compiles the `.mli` next to each source itself. The
+commands run from `_build/default`, and so does otterface:
+
+```sh
+dune clean
+dune build -p mypkg --cache=disabled
+dune trace commands --trace-file=_build/trace.csexp \
+  | grep -e ' -c -impl ' | grep -e ' -o src/\.mylib\.objs/byte/' \
+  | sed -e 's/^(cd _build\/default && //' -e 's/)$//' > commands
+(cd _build/default && otterface -o ../../mylib.mlo $(sed 's/^/-- /' ../../commands))
+```
+
+The trace holds only the processes the build ran: a unit that was up to
+date, or restored from dune's cache, has no command there. Hence a build
+from clean, with the cache disabled.
 
 ## The `.mlo`
 

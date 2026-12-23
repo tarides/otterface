@@ -10,7 +10,7 @@ license: "ISC"
 homepage: "https://github.com/tarides/otterface"
 bug-reports: "https://github.com/tarides/otterface/issues"
 depends: [
-  "dune" {>= "3.21"}
+  "dune" {>= "3.22"}
   "ocaml" {>= "5.5.0" & < "5.6"}
   "cmdliner" {>= "2.0"}
   "odoc" {with-doc}

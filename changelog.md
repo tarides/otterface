@@ -2,6 +2,15 @@
 
 Completed work, most recent first.
 
+## 2026-12-23: A library's commands from dune's trace (#7)
+
+doc/otterface.md now shows how to take the commands of a library from
+dune's trace (dune 3.22 and later): a build from clean with the cache
+disabled, since the trace holds only the processes the build ran, then the
+`ocamlc -c -impl` commands writing into the library's object directory,
+run from `_build/default`. `dune-trace.t` runs the recipe on a small
+library, so the package now requires dune 3.22 (`lang dune 3.22`).
+
 ## 2026-12-23: Hidden items print as substitutions (#3)
 
 When a declaration hides an item that a later one still refers to (re's

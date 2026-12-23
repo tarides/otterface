@@ -1,3 +1,12 @@
 (cram
  (deps %{bin:otterface} %{bin:mockerface})
  (setup_scripts ../env.sh))
+
+; dune runs inside the test, and prints its trace as POSIX shell commands
+; (cd _build/default && ...): the recipe of doc/otterface.md, which needs
+; dune 3.22, does not apply to Windows.
+
+(cram
+ (applies_to dune-trace)
+ (enabled_if
+  (<> %{os_type} Win32)))
