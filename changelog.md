@@ -2,6 +2,17 @@
 
 Completed work, most recent first.
 
+## 2026-12-23: Keyword names print the same in every fact (#2)
+
+A unit using `lsl`, `land`, `mod` or another keyword operator made
+otterface stop when it was compiled alone or first in a library: the
+compiler escapes a keyword in a path (`Stdlib.\#lsl`) only once the lexer's
+keyword table is filled, which the first mock read back did, so the
+reference facts said `Stdlib.lsl` and every check `Stdlib.\#lsl`.
+`Walk.read` now fills the table first. The keys of the constructors and
+fields used stay unescaped, since the `.mlo` marks them by their Parsetree
+names: a dependency's `type \#match = A` keeps `A` marked as used.
+
 ## 2026-12-19: 0.1.1, portable to macOS, FreeBSD, Windows and AFL compilers
 
 opam-repository's CI failed 0.1.0's tests on four kinds of machine. On

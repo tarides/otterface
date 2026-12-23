@@ -312,7 +312,12 @@ Rules, each from a real failure:
 - the fingerprint prints types on one line and reads `Stdlib__X` as `X`
   (`Walk.normalize`): the mock of compiler-libs' `Misc`, which shadows
   `Stdlib` with a submodule, must spell `Stdlib__Digest.t` what the real
-  interface spells `Digest.t`.
+  interface spells `Digest.t`;
+- `Walk.read` fills the lexer's keyword table first (`Lexer.init`):
+  `Path.name` and `Printtyp` write `Stdlib.\#lsl` only once it is filled,
+  which parsing a mock does, so the reference was printed `Stdlib.lsl` and
+  every check `Stdlib.\#lsl`; the keys of `used` are not escaped, since
+  `Mlo` compares them with Parsetree names.
 
 `OTTERFACE_DEBUG=1` prints every check's mocks and why it failed, and keeps
 the scratch directory.

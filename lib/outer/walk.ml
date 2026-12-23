@@ -65,6 +65,13 @@ let print pp x =
       |> List.filter (( <> ) "")
       |> String.concat " ")
 
+(* [Path.name] without escaping keywords. *)
+let rec plain_name : Path.t -> string = function
+  | Pident id -> Ident.name id
+  | Pdot (p, s) | Pextra_ty (p, Pcstr_ty s) -> plain_name p ^ "." ^ s
+  | Papply (p1, p2) -> plain_name p1 ^ "(" ^ plain_name p2 ^ ")"
+  | Pextra_ty (p, Pext_ty) -> plain_name p
+
 let global_head p =
   let id = Path.head p in
   if Ident.global id then Some (Ident.name id) else None
@@ -87,8 +94,10 @@ let iterator acc =
     acc.values <- Path.last p :: acc.values
   in
   (* [used] keys a constructor or field by its type's path, through module
-     aliases, so that it can be told apart from a namesake elsewhere. *)
-  let owner env ty = Path.name (Env.normalize_type_path None env ty) in
+     aliases, so that it can be told apart from a namesake elsewhere. The
+     path is not escaped: [Mlo] compares it with the names of the
+     Parsetree ([match], not [\#match]). *)
+  let owner env ty = plain_name (Env.normalize_type_path None env ty) in
   let cstr env (c : Data_types.constructor_description) =
     let ty = Data_types.cstr_res_type_path c in
     add ("c:" ^ c.cstr_name ^ "/" ^ Path.name ty);
@@ -224,6 +233,11 @@ let print_signature sg =
   |> String.concat " "
 
 let read file =
+  (* [Path.name] and [Printtyp] escape a keyword name ([\#lsl]) only once the
+     lexer's keyword table is filled, which only parsing and
+     [Compmisc.initial_env] do: the facts would depend on whether the process
+     did either before. *)
+  Lexer.init ();
   let cmt = Cmt_format.read_cmt file in
   let acc =
     { facts = []; used = []; values = []; types = []; module_uses = [] }
