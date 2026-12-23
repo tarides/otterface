@@ -124,8 +124,9 @@ let let_value ?annotation name expr =
     | None -> pat
     | Some ty -> Pat.constraint_ pat (Parse.core_type (Lexing.from_string ty))
   in
+  let m = Otterface_sig.Source.parenthesize_aliases in
   Format.asprintf "%a@." Pprintast.structure_item
-    (Str.value Asttypes.Nonrecursive [ Vb.mk pat expr ])
+    (m.structure_item m (Str.value Asttypes.Nonrecursive [ Vb.mk pat expr ]))
 
 let value_binding env name ty (dummy : Dummy.value option) =
   match dummy with

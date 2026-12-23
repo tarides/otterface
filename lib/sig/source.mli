@@ -23,6 +23,18 @@ val load : string -> t list
     does not parse; syntax errors in inputs raise the parser's exceptions.
     {!Printer.Unprintable} escapes for a [.cmi] that has no source form. *)
 
+val parenthesize_aliases : Ast_mapper.mapper
+(** Puts an alias that is the result of an arrow
+    ([val f : 'a -> (< m : 'b > as 'b)]) in a tuple of one component, which
+    [Pprintast] prints in the parentheses it would otherwise drop. The result is
+    for printing only: the compiler rejects a tuple of one component. *)
+
+val print_signature : Format.formatter -> Parsetree.signature -> unit
+(** [Pprintast.signature], with the parentheses it drops around an alias that is
+    the result of an arrow ([val f : 'a -> (< m : 'b > as 'b)]): source text
+    that reads back as the same signature. Every signature printed as source
+    goes through it. *)
+
 val file_name : string -> string
 (** [file_name "Lib__Module"] is ["lib__Module"]: the base name of the files of
     a compilation unit. *)

@@ -63,6 +63,36 @@ let demote_externals signature =
   let mapper = { default_mapper with value_description } in
   mapper.signature mapper signature
 
+(* Pprintast prints an alias that is the result of an arrow without
+   parentheses: [val f : 'a -> (< m : 'b > as 'b)] comes out as [val f : 'a
+   -> < m: 'b > as 'b], which reads back as [('a -> < m : 'b >) as 'b]. It
+   prints a tuple's components in parentheses, so such an alias goes into a
+   tuple of one component, which prints as [((< m: 'b > as 'b))]. The
+   Parsetree has no node for parentheses, and the compiler rejects a tuple
+   of one component (Ast_invariants): the result is only ever printed. *)
+let parenthesize_aliases =
+  let open Ast_mapper in
+  let wrap (t : Parsetree.core_type) =
+    match t.ptyp_desc with
+    | Ptyp_alias _ when t.ptyp_attributes = [] ->
+        { t with ptyp_desc = Ptyp_tuple [ (None, t) ] }
+    | _ -> t
+  in
+  let typ mapper t =
+    let t = default_mapper.typ mapper t in
+    match t.ptyp_desc with
+    | Ptyp_arrow (l, arg, res) ->
+        { t with ptyp_desc = Ptyp_arrow (l, arg, wrap res) }
+    | Ptyp_functor (l, name, pack, res) ->
+        { t with ptyp_desc = Ptyp_functor (l, name, pack, wrap res) }
+    | _ -> t
+  in
+  { default_mapper with typ }
+
+let print_signature ppf signature =
+  Pprintast.signature ppf
+    (parenthesize_aliases.signature parenthesize_aliases signature)
+
 let module_name file =
   String.capitalize_ascii Filename.(remove_extension (basename file))
 

@@ -141,6 +141,12 @@ to the real interface (`test/faithful`, `Includemod` both ways, externals of
 C functions demoted). `test/self/mockerface.sh` does the same for
 compiler-libs.common and unix.
 
+Parsetree text goes through `Source.print_signature` (mocks, `.mlo`) or
+`Source.parenthesize_aliases` (stub annotations), never `Pprintast` alone:
+Pprintast drops the parentheses of an alias that is the result of an arrow
+(`'a -> (< m : 'b > as 'b)`), which then reads back as another type
+(`test/mockerface/arrow-alias.t`).
+
 ### Stubs (lib/mock)
 
 - Types are copied; abstract types defined here get a constant constructor

@@ -34,7 +34,8 @@ let real_maps opens sources =
         | exception Not_found -> [])
     ("Stdlib" :: opens)
 
-let text (s : Source.t) = Format.asprintf "%a@." Pprintast.signature s.signature
+let text (s : Source.t) =
+  Format.asprintf "%a@." Source.print_signature s.signature
 
 exception Failed of string * string
 

@@ -139,8 +139,7 @@ let run stubs hooks includes opens exe out inputs =
   List.iter
     (fun name ->
       let mli = base name ^ ".mli" in
-      write mli
-        (Format.asprintf "%a@." Pprintast.signature (source name).signature);
+      write mli (Mockdir.text (source name));
       Ocamlc.compile ocamlc ~dir:out ~name mli)
     order;
   (* Level 2: failing stubs, generated from the compiled interfaces. *)

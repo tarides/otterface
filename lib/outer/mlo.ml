@@ -89,4 +89,5 @@ let print ?source_names ~used mocks =
              (Ast_helper.Mty.signature sg)))
       modules
   in
-  if items = [] then "" else Format.asprintf "%a@." Pprintast.signature items
+  if items = [] then ""
+  else Format.asprintf "%a@." Otterface_sig.Source.print_signature items
