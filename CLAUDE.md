@@ -100,7 +100,9 @@ Pipeline (`bin/mockerface/main.ml`):
 
 1. `Source.load` (lib/sig) turns every input into `(module name, Parsetree
    signature)`. A `.cmi` is printed with `Printer` and parsed back. Externals
-   of C functions are demoted to `val` here, for both levels.
+   of C functions are demoted to `val` here, for both levels; otterface's
+   mocks keep them (`~keep_externals`), since its checks never link and
+   `include` copies an external into the unit's signature.
 2. `Deps.order` sorts the mocks the way `ocamldep -map` would: every source,
    the real `Stdlib` and `--open` modules are alias maps for `Depend`, so
    `Seq.t` means a dependency on `Stdlib__Seq`. Mocks are compiled with

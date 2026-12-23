@@ -19,7 +19,9 @@ let text m = Lazy.force m.text
 
 let load cmi =
   let real = (Cmi_format.read_cmi cmi).cmi_sign in
-  match Source.load cmi with
+  (* Checks stop after translation and never link: a C external stays one,
+     as [include] and [module type of] copy it into the unit's signature. *)
+  match Source.load ~keep_externals:true cmi with
   | [ s ] ->
       with_signature
         { name = s.name; cmi; real; signature = []; text = lazy "" }

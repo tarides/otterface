@@ -89,6 +89,12 @@ Variants and records are kept whole or made abstract, never cut down: the
 real definition would no longer match. Constructors and fields the unit
 never builds, matches, reads or writes are marked `[@otterface.unused]`.
 
+An `external` of a dependency stays an `external`, with its C function's
+name: `include` and `module type of` copy it into the unit's signature, and
+the `.mlo` shows which C functions the unit can reach through its
+dependencies. Mockerface turns it into a `val` when it mocks the `.mlo`, so
+the mocks never need the C function.
+
 ## How it works
 
 Otterface compiles the unit as given (its `.mli` first, if there is one next

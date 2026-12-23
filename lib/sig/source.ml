@@ -151,7 +151,7 @@ let of_cmi file =
   in
   [ { name = cmi.cmi_name; file; signature } ]
 
-let load file =
+let load ?(keep_externals = false) file =
   let sources =
     match Filename.extension file with
     | ".mlo" -> of_mlo file
@@ -160,6 +160,8 @@ let load file =
     | ext ->
         error "%s: unsupported input %S (expected .mlo, .mli or .cmi)" file ext
   in
-  List.map
-    (fun s -> { s with signature = demote_externals s.signature })
-    sources
+  if keep_externals then sources
+  else
+    List.map
+      (fun s -> { s with signature = demote_externals s.signature })
+      sources

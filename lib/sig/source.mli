@@ -8,7 +8,7 @@ type t = {
 
 exception Error of string
 
-val load : string -> t list
+val load : ?keep_externals:bool -> string -> t list
 (** [load file] reads one input:
     - a [.mlo]: one entry per top-level [module X : sig ... end] item;
     - a [.mli]: one entry, named after the file;
@@ -17,6 +17,8 @@ val load : string -> t list
 
     In every entry, an [external] whose primitive is a C function becomes a
     [val]: a mock must link without that function. [%] builtins stay externals.
+    With [~keep_externals:true], every external stays one: otterface's mocks are
+    never linked, and an [include] of the unit must copy the external itself.
 
     Raises [Error] for another extension, a [.mli] whose name is not a module
     name, another top-level item in a [.mlo], or a [.cmi] printed as text that

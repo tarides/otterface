@@ -2,6 +2,17 @@
 
 Completed work, most recent first.
 
+## 2026-12-23: otterface keeps the C externals of dependencies (#5)
+
+A unit whose signature copies a C external of a dependency (`include A`,
+`module type S = module type of A`, `include Bytes`) made otterface stop:
+its mocks demoted every C external to a `val`, as mockerface's do so that
+they link without the C function, and the copy in the unit's signature
+changed with it. Otterface's checks stop after translation and never link,
+so its mocks, and the `.mlo`, now keep the externals; mockerface still
+demotes them when it mocks the `.mlo`. The `.mlo` thereby shows the C
+functions a unit can reach through its dependencies' interfaces.
+
 ## 2026-12-23: Nested signatures print item by item in the facts (#4)
 
 A submodule named like a Stdlib module, before an item naming that
