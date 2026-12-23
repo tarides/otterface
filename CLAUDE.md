@@ -128,8 +128,16 @@ fragile part; `Printtyp` alone does not. The rules, each from a real failure:
 - each syntactic group is printed in an environment with the groups before
   it, and itself only if it is recursive (OCaml's own scoping);
 - a recursive-marked type group that only refers to an outer namesake prints
-  as `type nonrec`; one that refers to both itself and an outer namesake has
-  no source form and raises `Printer.Unprintable`;
+  as `type nonrec`;
+- an item hidden by a later declaration but still referred to (Printtyp's
+  `t/2`, `M/2.t`, `T/2`; re's `type s := t` then `type t`, ppx_deriving's
+  `type nonrec exn = exn`) is renamed just before that declaration with a
+  destructive substitution (`type t_0 := t`, `module M_0 := M`,
+  `module type T_0 := T`), or an alias in a structure (`~structure:true`,
+  for stubs and hooks); a recursive group referring to both itself and the
+  hidden namesake is renamed too. The new name has no `__`: Printtyp looks
+  `c__0`'s prefix up as a unit (`c.cmi` holding `C` then fails). A class,
+  a class type or a `#c` cannot be renamed and raises `Printer.Unprintable`;
 - nested signatures are printed by `Printer` itself, not by `Printtyp`;
 - top-level module aliases print their raw target (`Stdlib__Arg`, never the
   `Stdlib.Arg` that `Printtyp` would produce, which is circular inside

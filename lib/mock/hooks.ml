@@ -72,7 +72,8 @@ let batch buf env = { buf; items = []; env; after = [] }
 
 let flush_batch ~path b =
   if b.items <> [] then begin
-    Buffer.add_string b.buf (Printer.signature ~path b.env (List.rev b.items));
+    Buffer.add_string b.buf
+      (Printer.signature ~path ~structure:true b.env (List.rev b.items));
     b.items <- []
   end;
   List.iter (Buffer.add_string b.buf) (List.rev b.after);

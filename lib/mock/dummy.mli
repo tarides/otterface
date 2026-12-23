@@ -25,8 +25,9 @@ val value : Env.t -> Types.type_expr -> value option
     type. [None] when no value can be built (type variables, abstract types of
     other modules, GADT constructors that do not fit, private or open types,
     objects, types reached through a functor application such as [F(X).t], whose
-    constructors have no source form), or when the only one found allocates
-    mutable state while the type is polymorphic, so that it would not
-    generalise. *)
+    constructors have no source form, constructors and fields whose name no
+    longer reaches them in [env], as [M.A] after another [module M]), or when
+    the only one found allocates mutable state while the type is polymorphic, so
+    that it would not generalise. *)
 
 val assert_false : Parsetree.expression

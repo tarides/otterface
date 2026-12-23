@@ -171,7 +171,8 @@ let rec signature ?functor_ ctx env prefix sg =
   let flush () =
     if !copied <> [] then begin
       Buffer.add_string buf
-        (Printer.signature ~path:prefix !copied_env (List.rev !copied));
+        (Printer.signature ~path:prefix ~structure:true !copied_env
+           (List.rev !copied));
       copied := []
     end
   in

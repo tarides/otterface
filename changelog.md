@@ -2,6 +2,23 @@
 
 Completed work, most recent first.
 
+## 2026-12-23: Hidden items print as substitutions (#3)
+
+When a declaration hides an item that a later one still refers to (re's
+`type s := t` then `type t`, ppx_deriving's `type nonrec exn = exn` before
+an `include`), the printed interface kept Printtyp's `t/2`, which does not
+parse: mockerface stopped, and otterface stopped on every unit importing
+such an interface (11 of re's 29 units). Modules (`M/2.t`), module types
+and class types had the same failure. The hidden item is now renamed just
+before the declaration that hides it, with a destructive substitution
+(`type t_0 := t`, `module M_0 := M`, `module type T_0 := T`) that leaves no
+trace in the compiled mock, or an alias in the text of stubs and hooks. A
+recursive type referring to both itself and its hidden namesake, refused
+until now, prints the same way. A class, a class type or a `#c` cannot be
+renamed and is still refused, with an error naming it. A dummy of stubs
+whose constructor or field is no longer reachable by its name (`M.A` after
+another `module M`) is no longer built: the value fails instead.
+
 ## 2026-12-23: The `.mlo` and a unit's own C functions (#8)
 
 doc/otterface.md now says that a unit's own `external` declarations are not

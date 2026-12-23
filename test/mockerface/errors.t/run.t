@@ -40,17 +40,18 @@ A module type that cannot be expanded has no stub.
   mockerface: error: Abs.M: module type S cannot be expanded
   [1]
 
-A .cmi with a type referring both to itself and to a shadowed outer type of
-the same name has no source form.
+A .cmi that refers to a class type hidden by a later declaration of the
+same name, as #c, has no source form: a type can be renamed by a
+substitution, but #c cannot.
 
-  $ cat > ns.mli <<'EOF'
-  > module type S = sig type u  module M : sig type t = { x : t; y : u } end end
-  > type t
-  > include S with type u := t
+  $ cat > hc.mli <<'EOF'
+  > class type c = object method m : int end
+  > module type S = sig val x : #c -> unit end
+  > module N : sig class type c = object end include S end
   > EOF
-  $ mkdir lib && ocamlc -c ns.mli && mv ns.cmi lib/
-  $ mockerface lib/ns.cmi -o out
-  mockerface: error: type M.t refers both to its own definition and to an outer type of the same name, which no source text can express
+  $ mkdir lib && ocamlc -c hc.mli 2>/dev/null && mv hc.cmi lib/
+  $ mockerface lib/hc.cmi -o out
+  mockerface: error: type c is hidden by N.c but referred to after it as #c, which no source text can express
   [1]
 
 An input is never overwritten by its mock.

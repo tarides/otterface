@@ -36,9 +36,13 @@ real `.cmi` files may be.) `mockerface --help` lists the options.
   does not linger in `DIR`. An input is never overwritten by its mock.
 - An `external` of a C function is mocked as a `val`, so that mocks never
   need the C library; `%` builtins (such as `%identity`) stay externals.
-- A `.cmi` whose signature has no source form (a recursive type referring
-  both to itself and to a shadowed outer type of the same name) is refused
-  with an error naming the type.
+- An item of a `.cmi` hidden by a later declaration of the same name but
+  still referred to after it (as `include` and `with type t := t` can leave)
+  is renamed before that declaration by a destructive substitution
+  (`type t_0 := t`, `module M_0 := M`, `module type T_0 := T`), which leaves
+  no trace in the compiled mock. A `.cmi` whose signature has no source form
+  (a class or class type so hidden, or a `#c` of such a type) is refused
+  with an error naming it.
 - The `ocamlc` used must be the OCaml version mockerface was built with.
 - Exit status: 0 on success, 1 on an error reported on standard error, 124
   on a command-line error, 125 on an internal error (a bug).
