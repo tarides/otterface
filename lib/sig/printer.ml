@@ -316,8 +316,16 @@ let rename_hidden ~path ~structure ~recursive buf env group rest =
                   ( Env.add_modtype id mtd env,
                     Subst.add_modtype prev (Path.Pident id) Subst.identity )
             in
-            let apply sg = Subst.signature Keep subst sg in
-            (env, (if in_group then apply group else group), apply rest))
+            (* Applied to the group and the rest together when both change:
+               [Subst.signature] renames the identifiers it binds, and the
+               rest refers to the group's. *)
+            if in_group then
+              let both = Subst.signature Keep subst (group @ rest) in
+              let group, rest =
+                Misc.Stdlib.List.split_at (List.length group) both
+              in
+              (env, group, rest)
+            else (env, group, Subst.signature Keep subst rest))
     (env, group, rest) group
 
 (* Each syntactic group (an item, a recursive group, a class with its ghost

@@ -46,10 +46,14 @@ submodule:
   > EOF
 
 A recursive type referring both to itself and to the outer type of the
-same name: the group itself refers to the new name.
+same name: the group itself refers to the new name, and so does what comes
+after it.
 
   $ cat > real/ns.mli <<'EOF'
-  > module type S = sig type u  module M : sig type t = { x : t; y : u } end end
+  > module type S = sig
+  >   type u
+  >   module M : sig type t = { x : t; y : u } val v : t end
+  > end
   > type t
   > include S with type u := t
   > EOF
@@ -76,13 +80,14 @@ same name: the group itself refers to the new name.
   module type S  = sig val x : c end
   module N : sig type c_0 := c class type c = object  end val x : c_0 end
   $ cat mocks/ns.mli
-  module type S  = sig type u module M : sig type t = {
-                                               x: t ;
-                                               y: u } end end
+  module type S  =
+    sig type u module M : sig type t = {
+                                x: t ;
+                                y: u } val v : t end end
   type t
   module M : sig type t_0 := t type t = {
                                  x: t ;
-                                 y: t_0 } end
+                                 y: t_0 } val v : t end
 
 Each mock is equivalent to its real interface, and prints again
 identically.
@@ -100,10 +105,12 @@ names a hidden item is not generated.
   $ mockerface --stubs real/*.cmi -o stubs 2>&1 | tr -d '\r'
   mockerface: warning: no value for Ct.N.x : c/2; it raises Assert_failure when Ct is initialised
   mockerface: warning: no value for M.N.x : M/2.t; it raises Assert_failure when M is initialised
+  mockerface: warning: no value for Ns.M.v : t; it raises Assert_failure when Ns is initialised
   $ mockerface --hooks real/*.cmi -o hooks 2>&1 | tr -d '\r'
   mockerface: warning: no hook for C.S.G.create : t/2 -> t (its type names a shadowed identifier); it raises Assert_failure when called
   mockerface: warning: no hook for Ct.N.x : c/2 (its type names a shadowed identifier), and no value; it raises Assert_failure when Mockerface_hooks__Ct is initialised
   mockerface: warning: no hook for M.N.x : M/2.t (its type names a shadowed identifier), and no value; it raises Assert_failure when Mockerface_hooks__M is initialised
+  mockerface: warning: no value for Ns.M.v : t; it raises Assert_failure when Ns is initialised, unless Mockerface_hooks__Ns.M.V.value is set first
   mockerface: warning: no hook for Sh.r : exn/2 -> int (its type names a shadowed identifier); it raises Assert_failure when called
   $ grep t_0 stubs/ns.ml
   type t_0 = t
