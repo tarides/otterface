@@ -344,9 +344,13 @@ let mocks t ~seed ~outline =
   in
   let loaded =
     (* An import without a CRC was never read ([-no-alias-deps]): nothing in
-       it can matter to the unit, and its own command may not even see it. *)
+       it can matter to the unit, and its own command may not even see it.
+       Nor was an import whose interface is not on the load path: the
+       compiler records the imports of every interface it reads as the
+       unit's, with their CRCs, without reading them (Persistent_env). *)
     List.filter
-      (fun n -> (not (List.mem n real)) && not (List.mem n r.aliases))
+      (fun n ->
+        (not (List.mem n real)) && (not (List.mem n r.aliases)) && available n)
       r.imports
     @ List.filter
         (fun n ->

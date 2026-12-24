@@ -2,6 +2,18 @@
 
 Completed work, most recent first.
 
+## 2026-12-24: Imports copied from a dependency's interface (#13)
+
+otterface stopped with "cannot find the interface of Other" on a unit whose
+dependency's interface names a unit `Other` that the unit's own command
+cannot see, and with "cannot find the interface of
+CamlinternalFormatBasics" on a `-nopervasives -nostdlib` unit whose
+dependency was compiled against Stdlib, under `--mock-stdlib`. The compiler
+records the imports of every interface it reads as the unit's, with their
+CRCs, without reading them, and otterface mocked every import with a CRC.
+An import whose interface is not on the load path is no longer mocked: the
+compiler never read it, so nothing in it reached the unit.
+
 ## 2026-12-24: -nopervasives units with dependencies under --mock-stdlib (#12)
 
 With `--mock-stdlib`, otterface stopped with "cannot find the interface of

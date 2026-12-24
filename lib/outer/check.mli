@@ -52,15 +52,16 @@ val complete : t -> outline:(string -> bool) -> Mock.t list -> Mock.t list
 val mocks :
   t -> seed:(string -> bool) -> outline:(string -> bool) -> Mock.t list
 (** The mocks to start from, for a check of one unit: one per imported
-    interface, except the real ones of the mode and the imports without a CRC
-    ({!Walk.t.aliases}, which the unit never read), then the units these
-    mention, until none is missing. An imported unit for which [seed] holds,
-    that the unit does not use as a module expression, and that is not one of
-    the compiler's support units ([Camlinternal*], whose values translation
-    looks up by name), is seeded ({!Mock.seed}): it keeps the values and
-    exceptions the unit names, and the types named by the unit or by what is
-    kept. A unit only the mocks mention, for which [outline] holds, starts as
-    {!Mock.outline}. *)
+    interface, except the real ones of the mode, the imports without a CRC
+    ({!Walk.t.aliases}) and those whose interface is not on the load path
+    (copied from the imports of an interface read), which the unit never read,
+    then the units these mention, until none is missing. An imported unit for
+    which [seed] holds, that the unit does not use as a module expression, and
+    that is not one of the compiler's support units ([Camlinternal*], whose
+    values translation looks up by name), is seeded ({!Mock.seed}): it keeps the
+    values and exceptions the unit names, and the types named by the unit or by
+    what is kept. A unit only the mocks mention, for which [outline] holds,
+    starts as {!Mock.outline}. *)
 
 type outcome =
   | Passes

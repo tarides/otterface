@@ -346,6 +346,11 @@ Rules, each from a real failure:
   `-no-alias-deps` never loaded: it is not mocked, since nothing in it
   reached the unit, a dune alias module's siblings can mention units its own
   command cannot see, and dune compiles the alias module before them;
+- nor is an import whose interface is not on the load path: the compiler
+  records the imports of every interface it reads as the unit's, with their
+  CRCs, without reading them (`Persistent_env.import_crcs`), so a
+  dependency's own imports, or the Stdlib a dependency was compiled
+  against, can be imports the unit's command cannot see;
 - the fingerprint prints types on one line and reads `Stdlib__X` as `X`
   (`Walk.normalize`): the mock of compiler-libs' `Misc`, which shadows
   `Stdlib` with a submodule, must spell `Stdlib__Digest.t` what the real
