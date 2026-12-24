@@ -2,6 +2,17 @@
 
 Completed work, most recent first.
 
+## 2026-12-24: A dependency named like a Stdlib module (#11)
+
+otterface stopped on any unit importing a unit named like a Stdlib module
+that refers to its namesake, such as the either library's `Either`
+(`type ('a, 'b) t = ('a, 'b) Stdlib.Either.t`): `Stdlib__Either` was never
+mocked, and the mock of `Either` failed to compile. `Deps` bound every
+source again after opening Stdlib, the source analysed included, so inside
+`either.mli` the name `Either` resolved to the source itself and was dropped
+as a reference to itself. A source is no longer bound under its own name,
+since a unit does not see itself.
+
 ## 2026-12-24: Stubs and hooks rename hidden items too (#3)
 
 Stubs and hooks renamed a hidden item only inside one run of types they

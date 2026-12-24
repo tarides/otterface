@@ -21,7 +21,9 @@ let module_map entries =
 (* After the initial [open Stdlib] (and the [-open]s), the sources are bound
    again: the compiler adds the units of every directory but the standard
    library's after opening Stdlib, so a source named [Option] shadows
-   [Stdlib.Option] (Typemod.initial_env). *)
+   [Stdlib.Option] (Typemod.initial_env). The source analysed is not bound
+   again, since a unit does not see itself: in [either.mli], [Either] is
+   [Stdlib.Either]. *)
 let direct_deps module_map ~sources ~opens ~is_mock (s : Source.t) =
   Depend.free_structure_names := SSet.empty;
   let bound =
@@ -35,7 +37,8 @@ let direct_deps module_map ~sources ~opens ~is_mock (s : Source.t) =
       in
       SMap.fold
         (fun n node bound ->
-          if List.mem n sources then SMap.add n node bound else bound)
+          if List.mem n sources && n <> s.name then SMap.add n node bound
+          else bound)
         module_map opened
   in
   Depend.add_signature bound s.signature;
