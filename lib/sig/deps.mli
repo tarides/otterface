@@ -19,7 +19,9 @@ val order :
     [Stdlib__List]; so are the modules of [opens] ([-open], applied after
     [Stdlib]). Module aliases alone are not dependencies: mocks are compiled
     with [-no-alias-deps]. With [~nopervasives:true], no source opens [Stdlib]
-    (nor [opens]), as when every unit is compiled with [-nopervasives]. Raises
+    (nor [opens]). Set it only when no [Stdlib] is on the load path the sources
+    are compiled with, never from a [-nopervasives] flag: printed text names
+    [Stdlib]'s units as if it were open (see [Check.init_load_path]). Raises
     [Cycle] with the modules of a dependency cycle. *)
 
 val externals :

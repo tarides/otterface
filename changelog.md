@@ -10,10 +10,9 @@ another unit compiled the same way: whether a mock opened Stdlib depended
 only on its unit's name, so the mock of the dependency needed a Stdlib that
 the command cannot see. When no Stdlib is on the commands' load path, the
 mocks are now read for their dependencies and compiled without opening it.
-The rule added for #10, which printed interfaces without opening Stdlib
-whenever every command had `-nopervasives`, now applies only when no
-Stdlib is found either: printed text assumes Stdlib open, since the
-compiler's printer drops `Stdlib.` from a path whose last name is unbound.
+Neither this rule nor the one added for #10 keys on `-nopervasives` alone:
+printed text assumes Stdlib open, since the compiler's printer drops
+`Stdlib.` from a path whose last name is unbound.
 
 ## 2026-12-24: Units compiled with -nostdlib under --mock-stdlib (#10)
 
@@ -24,7 +23,7 @@ always held the standard library directory, so it mocked the compiler's
 support units (`CamlinternalOO`, `CamlinternalMod`) for a unit that cannot
 see them, and their mocks name `Obj`. It now leaves that directory out when
 every command has `-nostdlib`, and no longer opens Stdlib to read and check
-interfaces when every command has `-nopervasives`: without the directory, a
+interfaces when none is left on that load path: without the directory, a
 `-nopervasives -nostdlib` unit with a dependency would otherwise have failed
 with "Unbound module Stdlib", even without `--mock-stdlib`.
 
