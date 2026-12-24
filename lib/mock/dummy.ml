@@ -21,12 +21,20 @@ let qualify type_path name =
 (* Whether [lid] names, in [env], a constructor or field of the type [p]: a
    later declaration can hide the module or the constructor it goes through
    (inside [N], after [module M : sig end], [M.Mock_t] no longer reaches the
-   outer [M]'s). *)
+   outer [M]'s). The type it names may re-export [p] ([type u = M.t = A |
+   B]). *)
 let reaches env p res =
   let norm p = Env.normalize_type_path None env p in
-  match res () with
-  | q -> Path.same (norm q) (norm p)
-  | exception Not_found -> false
+  let rec same q =
+    Path.same (norm q) (norm p)
+    ||
+    match (Env.find_type q env).type_manifest with
+    | Some m -> (
+        match get_desc m with Tconstr (q, _, _) -> same q | _ -> false)
+    | None -> false
+    | exception Not_found -> false
+  in
+  match res () with q -> same q | exception Not_found -> false
 
 let names_constructor env lid p =
   reaches env p (fun () ->
@@ -35,6 +43,23 @@ let names_constructor env lid p =
 let names_label env lid p =
   reaches env p (fun () ->
       Data_types.lbl_res_type_path (Env.find_label_by_name lid env))
+
+(* The paths [ty] goes through as it expands: a constructor or field of the
+   last can be written after any of them that defines it ([A] for [u] in
+   [type u = M.t = A | B], where a later [module M] hides [M.A]). *)
+let rec spellings env ty =
+  match get_desc ty with
+  | Tconstr (p, _, _) ->
+      p
+      ::
+      (match Ctype.try_expand_once_opt env ty with
+      | ty -> spellings env ty
+      | exception Ctype.Cannot_expand -> [])
+  | _ -> []
+
+(* The first of [spellings] after which [names env (qualify q name) p]. *)
+let spelling env spellings names p name =
+  List.find_opt (fun q -> names env (qualify q name) p) (spellings @ [ p ])
 
 let failing_function env ty =
   let rec params ty =
@@ -86,6 +111,7 @@ let all f xs =
 let rec build env depth ty =
   if depth > max_depth then None
   else
+    let spellings = spellings env ty in
     let ty = Ctype.expand_head env ty in
     match get_desc ty with
     | Tarrow _ -> Some (failing_function env ty, false)
@@ -95,12 +121,12 @@ let rec build env depth ty =
             Option.map (fun (e, m) -> ((label, e), m)) (build env (depth + 1) t))
           components
         |> Option.map (fun (es, m) -> (Exp.tuple es, m))
-    | Tconstr (p, args, _) -> constr env depth ty p args
+    | Tconstr (p, args, _) -> constr env depth ~spellings ty p args
     | Tvariant row -> variant env depth row
     | Tpoly (t, _) -> build env depth t
     | _ -> None
 
-and constr env depth ty p args =
+and constr env depth ~spellings ty p args =
   let const c = Some (Exp.constant c, false) in
   let pure e = Some (e, false) in
   let is q = Path.same p q in
@@ -130,65 +156,67 @@ and constr env depth ty p args =
               List.partition (fun c -> c.cd_args = Cstr_tuple []) cstrs
             in
             List.find_map
-              (constructor env depth ty p decl args)
+              (constructor env depth ~spellings ty p decl args)
               (constant @ others)
-        | Type_record (l :: _, _)
-          when not (names_label env (qualify p (Ident.name l.ld_id)) p) ->
-            None
-        | Type_record (labels, _) ->
-            let instance t = Ctype.apply env decl.type_params t args in
-            fields env depth ~qualify:(qualify p)
-              (List.map (fun l -> (l, instance l.ld_type)) labels)
+        | Type_record ([], _) -> None
+        | Type_record ((l :: _ as labels), _) -> (
+            match spelling env spellings names_label p (Ident.name l.ld_id) with
+            | None -> None
+            | Some q ->
+                let instance t = Ctype.apply env decl.type_params t args in
+                fields env depth ~qualify:(qualify q)
+                  (List.map (fun l -> (l, instance l.ld_type)) labels))
         | Type_abstract _ | Type_open | Type_external _ -> None)
 
 (* A constructor applied to dummies of its argument types. For a GADT
    constructor, its result type must unify with the wanted type; the
    unification is undone once the expression is built. *)
-and constructor env depth ty p decl args c =
-  let name = lid (qualify p (Ident.name c.cd_id)) in
-  if not (names_constructor env name.txt p) then None
-  else
-    let arg_types =
-      match c.cd_args with
-      | Cstr_tuple ts -> ts
-      | Cstr_record labels -> List.map (fun l -> l.ld_type) labels
-    in
-    let build_with instances =
-      match (c.cd_args, instances) with
-      | Cstr_tuple [], _ -> Some (Exp.construct name None, false)
-      | Cstr_tuple [ _ ], [ t ] ->
-          build env (depth + 1) t
-          |> Option.map (fun (e, m) -> (Exp.construct name (Some e), m))
-      | Cstr_tuple _, ts ->
-          all
-            (fun t ->
-              Option.map
-                (fun (e, m) -> ((None, e), m))
-                (build env (depth + 1) t))
-            ts
-          |> Option.map (fun (es, m) ->
-              (Exp.construct name (Some (Exp.tuple es)), m))
-      | Cstr_record labels, ts ->
-          fields env depth
-            ~qualify:(fun n -> Longident.Lident n)
-            (List.combine labels ts)
-          |> Option.map (fun (e, m) -> (Exp.construct name (Some e), m))
-    in
-    match c.cd_res with
-    | None ->
-        build_with
-          (List.map
-             (fun t -> Ctype.apply env decl.type_params t args)
-             arg_types)
-    | Some res -> (
-        let snapshot = Btype.snapshot () in
-        Fun.protect ~finally:(fun () -> Btype.backtrack snapshot) @@ fun () ->
-        match Ctype.instance_list (res :: arg_types) with
-        | res :: instances -> (
-            match Ctype.unify env res (Ctype.instance ty) with
-            | () -> build_with instances
-            | exception Ctype.Unify _ -> None)
-        | [] -> None)
+and constructor env depth ~spellings ty p decl args c =
+  match spelling env spellings names_constructor p (Ident.name c.cd_id) with
+  | None -> None
+  | Some q -> (
+      let name = lid (qualify q (Ident.name c.cd_id)) in
+      let arg_types =
+        match c.cd_args with
+        | Cstr_tuple ts -> ts
+        | Cstr_record labels -> List.map (fun l -> l.ld_type) labels
+      in
+      let build_with instances =
+        match (c.cd_args, instances) with
+        | Cstr_tuple [], _ -> Some (Exp.construct name None, false)
+        | Cstr_tuple [ _ ], [ t ] ->
+            build env (depth + 1) t
+            |> Option.map (fun (e, m) -> (Exp.construct name (Some e), m))
+        | Cstr_tuple _, ts ->
+            all
+              (fun t ->
+                Option.map
+                  (fun (e, m) -> ((None, e), m))
+                  (build env (depth + 1) t))
+              ts
+            |> Option.map (fun (es, m) ->
+                (Exp.construct name (Some (Exp.tuple es)), m))
+        | Cstr_record labels, ts ->
+            fields env depth
+              ~qualify:(fun n -> Longident.Lident n)
+              (List.combine labels ts)
+            |> Option.map (fun (e, m) -> (Exp.construct name (Some e), m))
+      in
+      match c.cd_res with
+      | None ->
+          build_with
+            (List.map
+               (fun t -> Ctype.apply env decl.type_params t args)
+               arg_types)
+      | Some res -> (
+          let snapshot = Btype.snapshot () in
+          Fun.protect ~finally:(fun () -> Btype.backtrack snapshot) @@ fun () ->
+          match Ctype.instance_list (res :: arg_types) with
+          | res :: instances -> (
+              match Ctype.unify env res (Ctype.instance ty) with
+              | () -> build_with instances
+              | exception Ctype.Unify _ -> None)
+          | [] -> None))
 
 and fields env depth ~qualify labels =
   all

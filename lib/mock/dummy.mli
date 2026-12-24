@@ -26,8 +26,9 @@ val value : Env.t -> Types.type_expr -> value option
     other modules, GADT constructors that do not fit, private or open types,
     objects, types reached through a functor application such as [F(X).t], whose
     constructors have no source form, constructors and fields whose name no
-    longer reaches them in [env], as [M.A] after another [module M]), or when
-    the only one found allocates mutable state while the type is polymorphic, so
-    that it would not generalise. *)
+    longer reaches them in [env], as [M.A] after another [module M], unless a
+    type that re-exports them names them, as [A] in [type u = M.t = A | B]), or
+    when the only one found allocates mutable state while the type is
+    polymorphic, so that it would not generalise. *)
 
 val assert_false : Parsetree.expression

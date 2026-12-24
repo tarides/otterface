@@ -74,9 +74,11 @@ let type_group path (g : Signature_group.rec_group) =
                 (String.concat " and "
                    (List.map (fun id -> path ^ Ident.name id) ids))))
 
-(* Every path in [items], at any depth, and every name they declare. The
-   path that names an object type [#c] goes to [hash] (default [path]). *)
-let iter_signature ~path ?(hash = path) ~decl items =
+(* Every path in [items], at any depth, every name they declare, and every
+   type declaration. The path that names an object type [#c] goes to [hash]
+   (default [path]). *)
+let iter_signature ~path ?(hash = path) ?(type_decl = fun _ _ -> ()) ~decl items
+    =
   let seen = Hashtbl.create 64 in
   let rec ty t =
     let key = Types.get_id t in
@@ -118,6 +120,7 @@ let iter_signature ~path ?(hash = path) ~decl items =
         ty vd.val_type
     | Sig_type (id, d, _, _) ->
         decl id;
+        type_decl id d;
         List.iter ty d.type_params;
         Option.iter ty d.type_manifest;
         Btype.iter_type_expr_kind ty d.type_kind
@@ -151,6 +154,33 @@ let mentions id items =
   iter_signature items ~decl:ignore ~path:(mark plain) ~hash:(mark hash);
   (!plain || !hash, !hash)
 
+(* A type of [items] that re-exports [id] with its definition ([type u = t =
+   A | B]), if any. *)
+let reexport id items =
+  let found = ref None in
+  iter_signature items ~decl:ignore ~path:ignore
+    ~type_decl:(fun u (d : Types.type_declaration) ->
+      match (d.type_kind, Option.map Types.get_desc d.type_manifest) with
+      | Type_abstract _, _ -> ()
+      | _, Some (Tconstr (Pident p, _, _))
+        when Ident.same p id && Option.is_none !found ->
+          found := Some u
+      | _ -> ());
+  !found
+
+(* Whether a type's parameters carry a constraint: one that is not a
+   variable, or a variable given twice. The compiler refuses a destructive
+   substitution of such a type. *)
+let constrained params =
+  let rec go seen = function
+    | [] -> false
+    | p :: ps -> (
+        match Types.get_desc p with
+        | Tvar _ -> List.exists (Types.eq_type p) seen || go (p :: seen) ps
+        | _ -> true)
+  in
+  go [] params
+
 let rec path_names acc : Path.t -> string list = function
   | Pident id -> Ident.name id :: acc
   | Pdot (p, s) | Pextra_ty (p, Pcstr_ty s) -> path_names (s :: acc) p
@@ -167,10 +197,13 @@ let names items =
 
 (* What a declaration of [items] hides: the item of the same name that [env]
    holds, when the signature can still refer to it. *)
+type renamable =
+  | Type of Types.type_declaration
+  | Module of Types.module_declaration
+  | Modtype of Types.modtype_declaration
+
 type hidden =
-  | Type of Ident.t * Types.type_declaration
-  | Module of Ident.t * Types.module_declaration
-  | Modtype of Ident.t * Types.modtype_declaration
+  | Renamable of Ident.t * renamable
   | Unrenamable of string * Ident.t  (** A class, a class type, a [#c]. *)
 
 let hidden env (item : Types.signature_item) =
@@ -184,30 +217,26 @@ let hidden env (item : Types.signature_item) =
     | Some (prev, decl) when not (Ident.same prev id) -> Some (prev, decl)
     | _ -> None
   in
+  let renamable f kind id =
+    Option.map
+      (fun (prev, decl) -> Renamable (prev, kind decl))
+      (other id (find f (Ident.name id)))
+  in
+  let unrenamable f kind id =
+    Option.map
+      (fun (prev, _) -> Unrenamable (kind, prev))
+      (other id (find f (Ident.name id)))
+  in
   match item with
-  | Sig_type (id, _, _, _) -> (
-      let name = Ident.name id in
-      match other id (find Env.find_type_by_name name) with
-      | Some (prev, _) when String.starts_with ~prefix:"#" name ->
-          Some (Unrenamable ("type", prev))
-      | Some (prev, decl) -> Some (Type (prev, decl))
-      | None -> None)
+  | Sig_type (id, _, _, _) ->
+      renamable Env.find_type_by_name (fun d -> Type d) id
   | Sig_module (id, _, _, _, _) ->
-      Option.map
-        (fun (prev, md) -> Module (prev, md))
-        (other id (find Env.find_module_by_name (Ident.name id)))
+      renamable Env.find_module_by_name (fun d -> Module d) id
   | Sig_modtype (id, _, _) ->
-      Option.map
-        (fun (prev, mtd) -> Modtype (prev, mtd))
-        (other id (find Env.find_modtype_by_name (Ident.name id)))
-  | Sig_class (id, _, _, _) ->
-      Option.map
-        (fun (prev, _) -> Unrenamable ("class", prev))
-        (other id (find Env.find_class_by_name (Ident.name id)))
+      renamable Env.find_modtype_by_name (fun d -> Modtype d) id
+  | Sig_class (id, _, _, _) -> unrenamable Env.find_class_by_name "class" id
   | Sig_class_type (id, _, _, _) ->
-      Option.map
-        (fun (prev, _) -> Unrenamable ("class type", prev))
-        (other id (find Env.find_cltype_by_name (Ident.name id)))
+      unrenamable Env.find_cltype_by_name "class type" id
   | Sig_value _ | Sig_typext _ -> None
 
 (* A name for the hidden [name], fresh in the signature and in [env]. Not
@@ -226,107 +255,205 @@ let fresh ~taken ~bound name =
 let is_bound find lid env =
   match find lid env with _ -> true | exception Not_found -> false
 
+(* The hidden item [prev], renamed [fresh]. *)
+type renaming = { prev : Ident.t; fresh : Ident.t; kind : renamable }
+
 (* A group that hides an item the rest of the signature still refers to
    (after [type s := t], [type t], then [val create : s -> t], or [type nonrec
    exn = exn] before an [include] mentioning the predefined [exn]) would print
-   that item [t/2]. The hidden item is renamed before the group, with a
-   destructive substitution that leaves no trace in the compiled interface
-   ([type t_0 := t], [module M_0 := M], [module type T_0 := T]), and the
-   rest refers to the new name. In a structure, which has no destructive
-   substitution, the new name is an alias ([type t_0 = t]): one more item,
-   which the interface does not mention. The group itself refers to the new
-   name too when it is recursive, as a recursive type referring to both
-   itself and its outer namesake must. A class, a class type or a [#c] type
-   cannot be renamed so. *)
-let rename_hidden ~path ~structure ~recursive buf env group rest =
+   that item [t/2]. The hidden item gets a fresh name, declared before the
+   group, and the rest refers to that name; so does the group when it is
+   recursive, as a recursive type referring to both itself and its outer
+   namesake must. Returns the environment with the fresh names, the
+   renamings, the group and the rest.
+
+   A signature declares the fresh name with a destructive substitution
+   ([~destructive:true]), which leaves no trace in the compiled interface; a
+   structure, which has none, with an alias (see [aliases]). Some items
+   cannot be renamed: a class, a class type, a [#c] type, a type with a
+   constraint (in a signature) and a type re-exported with its definition
+   ([type u = t_0 = A | B] does not compile: a re-export does not look
+   through an abbreviation). *)
+let rename_hidden ~path ~destructive ~recursive env group rest =
   let taken = lazy (names (group @ rest)) in
-  List.fold_left
-    (fun (env, group, rest) item ->
-      match hidden env item with
-      | None -> (env, group, rest)
-      | Some h ->
-          let prev =
-            match h with
-            | Type (id, _)
-            | Module (id, _)
-            | Modtype (id, _)
-            | Unrenamable (_, id) ->
-                id
-          in
-          let in_group, hash_in_group =
-            if recursive then mentions prev group else (false, false)
-          in
-          let in_rest, hash_in_rest = mentions prev rest in
-          if not (in_group || in_rest) then (env, group, rest)
-          else
+  (* The names that paths start with: only those can be hidden and referred
+     to. A name looked up in [env] may load a unit's .cmi, and an unrelated
+     one on the load path can be inconsistent with the mocks. *)
+  let heads =
+    lazy
+      (let heads = Hashtbl.create 16 in
+       iter_signature (group @ rest) ~decl:ignore ~path:(fun p ->
+           List.iter
+             (fun id -> Hashtbl.replace heads (Ident.name id) ())
+             (Path.heads p));
+       heads)
+  in
+  let env, renamings, group, rest =
+    List.fold_left
+      (fun ((env, renamings, group, rest) as acc) item ->
+        let named =
+          Hashtbl.mem (Lazy.force heads)
+            (Ident.name (Types.signature_item_id item))
+        in
+        match if named then hidden env item else None with
+        | None -> acc
+        | Some h -> (
+            let prev =
+              match h with Renamable (id, _) | Unrenamable (_, id) -> id
+            in
+            let in_group, hash_in_group =
+              if recursive then mentions prev group else (false, false)
+            in
+            let in_rest, hash_in_rest = mentions prev rest in
             let name = Ident.name prev in
-            let h =
-              match h with
-              | Type _ when hash_in_group || hash_in_rest ->
-                  Unrenamable ("type", prev)
-              | h -> h
+            (* What the substitution rewrites: the rest, and the group too
+               when it refers to the hidden item. *)
+            let renamed = if in_group then group @ rest else rest in
+            let unprintable fmt =
+              Printf.ksprintf (fun s -> raise (Unprintable s)) fmt
             in
-            let fresh find =
-              fresh ~taken:(Lazy.force taken)
-                ~bound:(fun lid -> is_bound find lid env)
-                name
-            in
-            let assign = if structure then "=" else ":=" in
-            let env, subst =
-              match h with
-              | Unrenamable (kind, _) ->
-                  raise
-                    (Unprintable
-                       (Printf.sprintf
-                          "%s %s is hidden by %s%s but referred to after it as \
-                           %s, which no source text can express"
-                          kind name path name
-                          (if
-                             kind = "type"
-                             && not (String.starts_with ~prefix:"#" name)
-                           then "#" ^ name
-                           else name)))
-              | Type (_, decl) ->
-                  let f = fresh Env.find_type_by_name in
-                  let params =
-                    match
-                      List.mapi
-                        (fun i _ -> Printf.sprintf "'a%d" i)
-                        decl.type_params
-                    with
-                    | [] -> ""
-                    | [ p ] -> p ^ " "
-                    | ps -> "(" ^ String.concat ", " ps ^ ") "
+            match h with
+            | _ when not (in_group || in_rest) -> acc
+            | Unrenamable (kind, _) ->
+                unprintable
+                  "%s %s is hidden by %s%s but referred to after it as %s, \
+                   which no source text can express"
+                  kind name path name name
+            | Renamable (_, Type _) when hash_in_group || hash_in_rest ->
+                unprintable
+                  "type %s is hidden by %s%s but referred to after it as #%s, \
+                   which no source text can express"
+                  name path name name
+            | Renamable (_, Type decl)
+              when destructive && constrained decl.type_params ->
+                unprintable
+                  "type %s, which has a constraint, is hidden by %s%s but \
+                   referred to after it, and no destructive substitution can \
+                   rename it"
+                  name path name
+            | Renamable (_, kind) ->
+                (match kind with
+                | Type _ ->
+                    Option.iter
+                      (fun u ->
+                        unprintable
+                          "type %s is hidden by %s%s, but type %s re-exports \
+                           it with its definition after it, which no source \
+                           text can express"
+                          name path name (Ident.name u))
+                      (reexport prev renamed)
+                | Module _ | Modtype _ -> ());
+                let fresh find =
+                  Ident.create_local
+                    (fresh ~taken:(Lazy.force taken)
+                       ~bound:(fun lid -> is_bound find lid env)
+                       name)
+                in
+                let fresh, env, subst =
+                  match kind with
+                  | Type decl ->
+                      let id = fresh Env.find_type_by_name in
+                      ( id,
+                        Env.add_type ~check:false id decl env,
+                        Subst.add_type prev (Path.Pident id) Subst.identity )
+                  | Module md ->
+                      let id = fresh Env.find_module_by_name in
+                      ( id,
+                        Env.add_module id Mp_present md.md_type env,
+                        Subst.add_module prev (Path.Pident id) Subst.identity )
+                  | Modtype mtd ->
+                      let id = fresh Env.find_modtype_by_name in
+                      ( id,
+                        Env.add_modtype id mtd env,
+                        Subst.add_modtype prev (Path.Pident id) Subst.identity
+                      )
+                in
+                let renamings = { prev; fresh; kind } :: renamings in
+                (* Applied to the group and the rest together when both
+                   change: [Subst.signature] renames the identifiers it binds,
+                   and the rest refers to the group's. *)
+                if in_group then
+                  let both = Subst.signature Keep subst renamed in
+                  let group, rest =
+                    Misc.Stdlib.List.split_at (List.length group) both
                   in
-                  Printf.bprintf buf "type %s%s %s %s%s\n" params f assign
-                    params name;
-                  let id = Ident.create_local f in
-                  ( Env.add_type ~check:false id decl env,
-                    Subst.add_type prev (Path.Pident id) Subst.identity )
-              | Module (_, md) ->
-                  let f = fresh Env.find_module_by_name in
-                  Printf.bprintf buf "module %s %s %s\n" f assign name;
-                  let id = Ident.create_local f in
-                  ( Env.add_module id Mp_present md.md_type env,
-                    Subst.add_module prev (Path.Pident id) Subst.identity )
-              | Modtype (_, mtd) ->
-                  let f = fresh Env.find_modtype_by_name in
-                  Printf.bprintf buf "module type %s %s %s\n" f assign name;
-                  let id = Ident.create_local f in
-                  ( Env.add_modtype id mtd env,
-                    Subst.add_modtype prev (Path.Pident id) Subst.identity )
-            in
-            (* Applied to the group and the rest together when both change:
-               [Subst.signature] renames the identifiers it binds, and the
-               rest refers to the group's. *)
-            if in_group then
-              let both = Subst.signature Keep subst (group @ rest) in
-              let group, rest =
-                Misc.Stdlib.List.split_at (List.length group) both
-              in
-              (env, group, rest)
-            else (env, group, Subst.signature Keep subst rest))
-    (env, group, rest) group
+                  (env, renamings, group, rest)
+                else (env, renamings, group, Subst.signature Keep subst rest)))
+      (env, [], group, rest) group
+  in
+  (env, List.rev renamings, group, rest)
+
+let substitution r =
+  let fresh = Ident.name r.fresh and name = Ident.name r.prev in
+  match r.kind with
+  | Type decl ->
+      let params =
+        match
+          List.mapi (fun i _ -> Printf.sprintf "'a%d" i) decl.type_params
+        with
+        | [] -> ""
+        | [ p ] -> p ^ " "
+        | ps -> "(" ^ String.concat ", " ps ^ ") "
+      in
+      Printf.sprintf "type %s%s := %s%s\n" params fresh params name
+  | Module _ -> Printf.sprintf "module %s := %s\n" fresh name
+  | Modtype _ -> Printf.sprintf "module type %s := %s\n" fresh name
+
+(* Whether [g] is printed as a recursive group, seeing itself. *)
+let recursive path (g : Signature_group.rec_group) =
+  match g.group with
+  | Not_rec _ -> false
+  | Rec_group _ -> (
+      match type_group path g with
+      | Some _ -> false
+      | None | (exception Unprintable _) -> true)
+
+let alias r : Types.signature_item =
+  match r.kind with
+  | Type decl ->
+      let params = List.map (fun _ -> Btype.newgenvar ()) decl.type_params in
+      Sig_type
+        ( r.fresh,
+          {
+            decl with
+            type_params = params;
+            type_kind = Type_abstract Definition;
+            type_manifest =
+              Some
+                (Btype.newgenty
+                   (Tconstr (Pident r.prev, params, ref Types.Mnil)));
+            type_private = Public;
+            type_attributes = [];
+          },
+          Trec_not,
+          Exported )
+  | Module md ->
+      Sig_module
+        ( r.fresh,
+          Mp_absent,
+          { md with md_type = Mty_alias (Pident r.prev); md_attributes = [] },
+          Trec_not,
+          Exported )
+  | Modtype mtd ->
+      Sig_modtype
+        ( r.fresh,
+          {
+            mtd with
+            mtd_type = Some (Mty_ident (Pident r.prev));
+            mtd_attributes = [];
+          },
+          Exported )
+
+let rec aliases ?(path = "") env items =
+  match Signature_group.next items with
+  | None -> []
+  | Some (g, rest) ->
+      let env, renamings, items, rest =
+        rename_hidden ~path ~destructive:false ~recursive:(recursive path g) env
+          (group_items g) rest
+      in
+      let items = List.map alias renamings @ items in
+      items @ aliases ~path (Env.add_signature items env) rest
 
 (* Each syntactic group (an item, a recursive group, a class with its ghost
    items) is printed in an environment holding the groups before it, and
@@ -348,24 +475,18 @@ let rename_hidden ~path ~structure ~recursive buf env group rest =
    printed with their raw path: Printtyp would rewrite [Stdlib__Arg] as
    [Stdlib.Arg], which inside the unit [Stdlib] (or a dune alias module
    [Mylib]) refers to the unit itself. *)
-let rec signature ?(path = "") ?(structure = false) env items =
+let rec signature ?(path = "") env items =
   let buf = Buffer.create 4096 in
   let rec go env items =
     match Signature_group.next items with
     | None -> ()
     | Some (g, rest) ->
-        let recursive =
-          match g.group with
-          | Not_rec _ -> false
-          | Rec_group _ -> (
-              match type_group path g with
-              | Some _ -> false
-              | None | (exception Unprintable _) -> true)
-        in
         let items = group_items g in
-        let env, items', rest =
-          rename_hidden ~path ~structure ~recursive buf env items rest
+        let env, renamings, items', rest =
+          rename_hidden ~path ~destructive:true ~recursive:(recursive path g)
+            env items rest
         in
+        List.iter (fun r -> Buffer.add_string buf (substitution r)) renamings;
         let g =
           if items' == items then g
           else

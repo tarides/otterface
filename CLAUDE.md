@@ -133,11 +133,18 @@ fragile part; `Printtyp` alone does not. The rules, each from a real failure:
   `t/2`, `M/2.t`, `T/2`; re's `type s := t` then `type t`, ppx_deriving's
   `type nonrec exn = exn`) is renamed just before that declaration with a
   destructive substitution (`type t_0 := t`, `module M_0 := M`,
-  `module type T_0 := T`), or an alias in a structure (`~structure:true`,
-  for stubs and hooks); a recursive group referring to both itself and the
-  hidden namesake is renamed too. The new name has no `__`: Printtyp looks
-  `c__0`'s prefix up as a unit (`c.cmi` holding `C` then fails). A class,
-  a class type or a `#c` cannot be renamed and raises `Printer.Unprintable`;
+  `module type T_0 := T`); a recursive group referring to both itself and
+  the hidden namesake is renamed too. Stubs and hooks run `Printer.aliases`
+  on each signature before walking it: it inserts aliases as items
+  (`type t_0 = t`, `module M_0 = M`), so that what they print themselves
+  (modules, module aliases, dummies and their annotations) names the new
+  name too. The new name has no `__`: Printtyp looks `c__0`'s prefix up as
+  a unit (`c.cmi` holding `C` then fails). A name is looked up only when a
+  later path starts with it: looking a module up may load an unrelated
+  `.cmi` from the load path. A class, a class type, a `#c`, a type with a
+  constraint (no destructive substitution of it compiles) and a type
+  re-exported with its definition (`type u = t_0 = A | B` does not compile)
+  cannot be renamed and raise `Printer.Unprintable`;
 - nested signatures are printed by `Printer` itself, not by `Printtyp`;
 - top-level module aliases print their raw target (`Stdlib__Arg`, never the
   `Stdlib.Arg` that `Printtyp` would produce, which is circular inside
@@ -202,10 +209,10 @@ each from a real failure:
   found in the printed text, after an identifier or a `)` (`F(X)(Y).t`);
 - generated code names only `Mockerface_runtime.*`, the hook's own items and
   the unit's types: a unit may define `ref`, `Some` or `raise`; a type that
-  prints with a `/` (the predefined `option` of an optional argument, in a
-  unit that defines its own `option`) has no source form there, and its
-  function gets no hook; no hook or submodule may be named
-  `Mockerface_runtime`;
+  prints with a `/` has no source form there, and its function gets no hook
+  (a hidden item is renamed first: the predefined `option` of an optional
+  argument, in a unit that defines its own `option`, is `option_0`); no
+  hook or submodule may be named `Mockerface_runtime`;
 - a function whose type names `call` (or `behaviour`) unqualified gets no
   hook: the GADT `call` of a polymorphic function cannot be `nonrec`;
 - the behaviour of a polymorphic function quantifies every variable, row

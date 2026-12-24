@@ -72,8 +72,7 @@ let batch buf env = { buf; items = []; env; after = [] }
 
 let flush_batch ~path b =
   if b.items <> [] then begin
-    Buffer.add_string b.buf
-      (Printer.signature ~path ~structure:true b.env (List.rev b.items));
+    Buffer.add_string b.buf (Printer.signature ~path b.env (List.rev b.items));
     b.items <- []
   end;
   List.iter (Buffer.add_string b.buf) (List.rev b.after);
@@ -730,6 +729,7 @@ let rec functor_level f ~env ~full inner sg =
   let prefix =
     f.display ^ "." ^ String.concat "" (List.map (fun m -> m ^ ".") inner)
   in
+  let sg = Printer.aliases ~path:prefix env sg in
   let k_text name =
     String.concat "." ((f.inst :: f.tname :: inner) @ [ name ])
   in
@@ -890,6 +890,7 @@ let functor_hooks ctx env ~taken ~(modtypes : string list ref) ~inner ~prefix
   | None -> Error None
   | Some (_, penv, sg) when not (holds_values penv sg) -> Error None
   | Some (ps, penv, sg) -> (
+      let sg = Printer.aliases ~path:(prefix ^ name ^ ".") penv sg in
       let items = deep_items penv sg in
       let deep =
         List.filter_map
@@ -1052,6 +1053,7 @@ let functor_hooks ctx env ~taken ~(modtypes : string list ref) ~inner ~prefix
    (applied to a functor), or that has no values. *)
 let rec signature ctx env inner ~aliased sg =
   let prefix = String.concat "." ((ctx.unit :: inner) @ [ "" ]) in
+  let sg = Printer.aliases ~path:prefix env sg in
   let qualified name =
     String.concat "." ((ctx.companion :: inner) @ [ name ])
   in

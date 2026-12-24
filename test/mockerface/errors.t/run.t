@@ -54,6 +54,33 @@ substitution, but #c cannot.
   mockerface: error: type c is hidden by N.c but referred to after it as #c, which no source text can express
   [1]
 
+Nor can a class so hidden and referred to as a class type, a type with a
+constraint (the compiler refuses its destructive substitution), or a type
+re-exported with its definition after it (a re-export does not look
+through the abbreviation that would rename it).
+
+  $ cat > hk.mli <<'EOF'
+  > class c : object method m : int end
+  > module type S = sig class d : c end
+  > module N : sig class c : object end include S end
+  > EOF
+  $ cat > hn.mli <<'EOF'
+  > type ('a, 'b) t constraint 'a = < .. >
+  > module type S = sig val f : (< m : int >, string) t -> int end
+  > module N : sig type ('a, 'b) t include S end
+  > EOF
+  $ cat > hr.mli <<'EOF'
+  > type t = A | B
+  > module type S = sig type u = t = A | B val v : u end
+  > module N : sig type t include S end
+  > EOF
+  $ for f in hk hn hr; do ocamlc -c $f.mli 2>/dev/null && mv $f.cmi lib/; done
+  $ for f in hk hn hr; do mockerface lib/$f.cmi -o out; done
+  mockerface: error: class type c is hidden by N.c but referred to after it as c, which no source text can express
+  mockerface: error: type t, which has a constraint, is hidden by N.t but referred to after it, and no destructive substitution can rename it
+  mockerface: error: type t is hidden by N.t, but type u re-exports it with its definition after it, which no source text can express
+  [1]
+
 An input is never overwritten by its mock.
 
   $ printf '(* keep *)\nval x : int\n' > keep.mli

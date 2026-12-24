@@ -2,6 +2,25 @@
 
 Completed work, most recent first.
 
+## 2026-12-24: Stubs and hooks rename hidden items too (#3)
+
+Stubs and hooks renamed a hidden item only inside one run of types they
+printed together, so what they printed themselves still said `M/2`: a
+module alias to the hidden module (`module A = M`) or a re-export through
+it (`type u = M.t = A`) failed to compile, an annotated dummy
+(`(y : M/2.r)`) crashed mockerface with a syntax error, and a function
+whose type named a hidden item got no hook. They now insert the renaming
+aliases as items (`module M_0 = M`, `type t_0 = t`) before walking each
+signature, so that everything after names the new item. A dummy may now
+name its constructor through a type that re-exports it (`A` for
+`type u = M.t = A | B`), which the check added for #3 had refused. Two
+hidden types have no source form and are now refused with an error naming
+them, instead of a mock that `ocamlc` rejected: one with a constraint,
+whose destructive substitution the compiler refuses, and one re-exported
+with its definition after the declaration that hides it. A hidden item is
+looked up only when a later path starts with its name, since looking a
+module up can load an unrelated `.cmi` from the load path.
+
 ## 2026-12-23: A library's commands from dune's trace (#7)
 
 doc/otterface.md now shows how to take the commands of a library from

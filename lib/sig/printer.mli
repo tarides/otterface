@@ -1,11 +1,12 @@
 (** Print compiled signatures back to source text that recompiles. *)
 
 exception Unprintable of string
-(** A compiled signature with no source form: one that refers to a class, a
-    class type or a [#c] type hidden by a later declaration of the same name. *)
+(** A compiled signature with no source form: one that refers, after a later
+    declaration of the same name hides it, to a class, a class type, a [#c]
+    type, a type with a constraint, or a type re-exported with its definition
+    ([type u = t = A | B]). *)
 
-val signature :
-  ?path:string -> ?structure:bool -> Env.t -> Types.signature -> string
+val signature : ?path:string -> Env.t -> Types.signature -> string
 (** Source text of a signature, as in a [.mli] file. [env] is the environment
     before the signature. Each item is printed in [env] extended with the items
     before it and itself (except a [type nonrec] group, which cannot refer to
@@ -15,9 +16,17 @@ val signature :
     [Stdlib.Arg]). An item hidden by a later declaration of the same name but
     still referred to after it is renamed before that declaration by a
     destructive substitution ([type t_0 := t], [module M_0 := M],
-    [module type T_0 := T]); with [~structure:true] (text for a structure,
-    default [false]), by an alias ([type t_0 = t]). [path] prefixes the names in
-    error messages. Raises {!Unprintable}. *)
+    [module type T_0 := T]). [path] prefixes the names in error messages. Raises
+    {!Unprintable}. *)
+
+val aliases : ?path:string -> Env.t -> Types.signature -> Types.signature
+(** The items of a signature, for a structure implementing it: an item hidden by
+    a later declaration of the same name but still referred to after it is
+    renamed before that declaration by an alias, a new item ([type t_0 = t],
+    [module M_0 = M], [module type T_0 = T]), and the items after it refer to
+    the new name. Nested signatures are left as they are. Raises {!Unprintable}
+    as {!signature} does, except for a type with a constraint, which an alias
+    can rename. *)
 
 val modtype : ?path:string -> Env.t -> Types.module_type -> string
 (** Source text of a module type. *)

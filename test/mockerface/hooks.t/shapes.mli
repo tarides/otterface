@@ -107,6 +107,6 @@ end
 module Dep (A : S) (B : S with type t = A.t) : sig val f : B.t -> int end
 
 (* Last, since it shadows option: an optional argument's type names the
-   predefined option, which the hook cannot. *)
+   predefined option, which the hook renames option_0. *)
 type 'a option = Foo of 'a | Nothing
 val opt : ?verbose:bool -> int -> int

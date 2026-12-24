@@ -112,7 +112,6 @@ a polymorphic parameter, functors.
   mockerface: warning: no hook for Shapes.Poly(X).empty : 'a t (its type is polymorphic); it is a fixed dummy value
   mockerface: warning: no hook for Shapes.Only(X).Inner (a functor inside a functor); it is stubbed as with --stubs
   mockerface: warning: no value for Shapes.Errs(X).o : < m : int >; it raises Mockerface_runtime.Unconfigured when Shapes.Errs is applied, unless Mockerface_hooks__Shapes.Errs_.O is set first
-  mockerface: warning: no hook for Shapes.opt : ?verbose:bool -> int -> int (its type names a shadowed identifier); it raises Assert_failure when called
 
 The hook of the value part is Part, although the result of the functor Deep
 has a submodule Part.

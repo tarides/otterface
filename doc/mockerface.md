@@ -40,9 +40,12 @@ real `.cmi` files may be.) `mockerface --help` lists the options.
   still referred to after it (as `include` and `with type t := t` can leave)
   is renamed before that declaration by a destructive substitution
   (`type t_0 := t`, `module M_0 := M`, `module type T_0 := T`), which leaves
-  no trace in the compiled mock. A `.cmi` whose signature has no source form
-  (a class or class type so hidden, or a `#c` of such a type) is refused
-  with an error naming it.
+  no trace in the compiled mock; stubs and hooks rename it with an alias
+  (`type t_0 = t`). A `.cmi` whose signature has no source form is refused
+  with an error naming the item: a class or class type so hidden, a `#c` of
+  such a type, a type so hidden that has a constraint
+  (`type 'a t constraint 'a = < .. >`), or one re-exported with its
+  definition after the declaration that hides it (`type u = t = A | B`).
 - The `ocamlc` used must be the OCaml version mockerface was built with.
 - Exit status: 0 on success, 1 on an error reported on standard error, 124
   on a command-line error, 125 on an internal error (a bug).
