@@ -64,9 +64,9 @@ environment, as the top level already was.
 The compiler's `Pprintast` prints `'a -> (< m : 'b > as 'b)` without its
 parentheses, as a type that reads back as `('a -> < m : 'b >) as 'b`:
 mockerface wrote a mock of another type without a word, and otterface
-stopped on any unit using such a value (batteries' `BatEnum.to_object`). The mocks, the
-`.mlo` and the type annotations of stubs now put such an alias in a tuple of
-one component, which Pprintast prints in parentheses.
+stopped on any unit using such a value (batteries' `BatEnum.to_object`).
+The mocks, the `.mlo` and the type annotations of stubs now put such an
+alias in a tuple of one component, which Pprintast prints in parentheses.
 
 ## 2026-12-23: Keyword names print the same in every fact (#2)
 
