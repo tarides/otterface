@@ -127,3 +127,17 @@ alone, in build order.
   $ ocamlc -c $S -open Lib2 -o out/lib2__Q.cmi lib2__Q.mli
   $ ocamlc -c $S -open Lib2 -cmi-file out/lib2__Q.cmi -o out/lib2__Q.cmo lib2__Q.ml && echo sound
   sound
+
+The same with Stdlib mocked: the alias module, compiled with -nostdlib,
+sees no unit of the standard library, not even the compiler's support
+units.
+
+  $ otterface --mock-stdlib \
+  >   -- ocamlc -nopervasives -nostdlib $F -w -53 -w -49 -I . -no-alias-deps -opaque -o lib2.cmo -c -impl lib2.ml-gen \
+  >   -- ocamlc $F -I . -I ../ext -cmi-file lib2__Q.cmi -no-alias-deps -opaque -open Lib2 -o lib2__Q.cmo -c -impl lib2__Q.ml \
+  >   -- ocamlc $F -I . -I ../ext -cmi-file lib2__P.cmi -no-alias-deps -opaque -open Lib2 -o lib2__P.cmo -c -impl lib2__P.ml
+  module Stdlib : sig  end
+  module Ext : sig type t =
+                     | A 
+                     | B [@otterface.unused ] val f : t -> int end
+  module Lib2__R : sig val zero : int end

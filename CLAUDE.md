@@ -316,6 +316,13 @@ Rules, each from a real failure:
   `Printer` prints variance only on abstract types;
 - compiler commands run with `-nocwd`: the compiler searches the current
   directory first, before any `-I`;
+- otterface looks units up and prints them as the commands see them
+  (`Check.init_load_path`): without the standard library directory when
+  every command has `-nostdlib` (dune's alias modules), or the support
+  units below were mocked and their mocks named an `Obj` that nothing
+  provides with `--mock-stdlib`; and without opening Stdlib when every
+  command has `-nopervasives`, or building an environment failed where no
+  Stdlib can be found;
 - the unit is checked up to translation (`-stop-after lambda`), and
   `Camlinternal*` units are never seeded: compiling `Lazy.force` needs
   `CamlinternalLazy.force_lazy_block`, which typing alone never asks for;

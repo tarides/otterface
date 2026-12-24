@@ -6,10 +6,11 @@ val write : string -> string -> unit
 val mkdir_p : string -> unit
 val remove_tree : string -> unit
 
-val init_load_path : string list -> unit
+val init_load_path : ?nostdlib:bool -> string list -> unit
 (** [init_load_path dirs] sets the compiler's load path to [dirs] (first
     searched first) and the standard library, without the [+str]-style automatic
-    additions. *)
+    additions. With [~nostdlib:true], the standard library is left out, as
+    [-nostdlib] leaves it out of the compiler's. *)
 
 val real_maps :
   string list -> Source.t list -> (string * Parsetree.signature) list

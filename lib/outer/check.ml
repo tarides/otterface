@@ -83,6 +83,17 @@ let includes units =
         (u.cmd.includes @ u.cmd.hidden))
     [] units
 
+(* Units are looked up and printed as the commands see them: without the
+   standard library directory when every command has [-nostdlib], or the
+   compiler's support units, which name [Obj], would be mocked for a unit
+   that cannot see them (dune's alias modules); and without opening Stdlib
+   when every command has [-nopervasives] ([Compmisc.initial_env]), or
+   building an environment fails where no Stdlib can be found. *)
+let init_load_path units =
+  let all flag = List.for_all (fun u -> List.mem flag u.cmd.flags) units in
+  Clflags.nopervasives := all "-nopervasives";
+  Mockdir.init_load_path ~nostdlib:(all "-nostdlib") (includes units)
+
 (* The unit's directories are visible to some command, or hidden from all
    that see them: a unit only the -H directories of the commands provide. *)
 let hidden_file units file =
@@ -130,7 +141,7 @@ let setup units mode ~work =
   let visible = Filename.concat work "mocks" in
   let hidden_dir = Filename.concat work "hidden" in
   let hidden = Hashtbl.create 16 in
-  let real_load_path () = Mockdir.init_load_path (includes units) in
+  let real_load_path () = init_load_path units in
   let place name =
     if mode = Full && Ocamlc.nopervasives name then stdlib
     else
@@ -234,7 +245,7 @@ let library checks ~work =
 let units t = List.map (fun u -> u.cmd.name) t.units
 let used t = List.concat_map (fun u -> u.reference.used) t.units
 let checks t = t.checks
-let real_load_path t = Mockdir.init_load_path (includes t.units)
+let real_load_path t = init_load_path t.units
 
 let whole t (m : Mock.t) =
   real_load_path t;

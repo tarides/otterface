@@ -17,7 +17,8 @@ let rec remove_tree path =
     end
     else Sys.remove path
 
-let init_load_path dirs =
+let init_load_path ?(nostdlib = false) dirs =
+  Clflags.no_std_include := nostdlib;
   Clflags.include_dirs := List.rev dirs;
   Compmisc.init_path ~auto_include:Load_path.no_auto_include ()
 

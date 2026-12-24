@@ -22,3 +22,23 @@ modules that call each other. They are mocked when the unit needs them.
   $ mkdir real && cp "$OCAML_WHERE/stdlib.cmi" "$OCAML_WHERE/camlinternalFormatBasics.cmi" real/
   $ ocamlc -c -nostdlib -nocwd -I real -I mocks foo.ml && echo compiles
   compiles
+
+A unit compiled with -nostdlib, as dune compiles a library's alias module,
+does not see the support units of the standard library: none is mocked,
+with Stdlib mocked or not.
+
+  $ cd ..
+  $ mkdir nostd && cd nostd
+  $ touch empty.ml
+  $ otterface --mock-stdlib -- ocamlc -nopervasives -nostdlib -c empty.ml
+  $ otterface -- ocamlc -nopervasives -nostdlib -c empty.ml
+
+A unit compiled with -nopervasives does not open Stdlib, which otterface
+must not open either to read the interfaces it uses: here no Stdlib can be
+found.
+
+  $ printf 'type t = A | B\nlet a = A\n' > base.ml
+  $ printf 'let x = Base.a\n' > user.ml
+  $ ocamlc -nopervasives -nostdlib -c base.ml
+  $ otterface -- ocamlc -nopervasives -nostdlib -c -I . user.ml
+  module Base : sig type t val a : t end

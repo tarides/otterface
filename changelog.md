@@ -2,6 +2,19 @@
 
 Completed work, most recent first.
 
+## 2026-12-24: Units compiled with -nostdlib under --mock-stdlib (#10)
+
+With `--mock-stdlib`, otterface stopped on any unit compiled with
+`-nostdlib`, such as the alias module dune compiles for every library, with
+"cannot find the interface of Obj". It looked units up on a load path that
+always held the standard library directory, so it mocked the compiler's
+support units (`CamlinternalOO`, `CamlinternalMod`) for a unit that cannot
+see them, and their mocks name `Obj`. It now leaves that directory out when
+every command has `-nostdlib`, and no longer opens Stdlib to read and check
+interfaces when every command has `-nopervasives`: without the directory, a
+`-nopervasives -nostdlib` unit with a dependency would otherwise have failed
+with "Unbound module Stdlib", even without `--mock-stdlib`.
+
 ## 2026-12-24: A dependency named like a Stdlib module (#11)
 
 otterface stopped on any unit importing a unit named like a Stdlib module
