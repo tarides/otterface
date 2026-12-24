@@ -27,7 +27,6 @@ A unit compiled with -nostdlib, as dune compiles a library's alias module,
 does not see the support units of the standard library: none is mocked,
 with Stdlib mocked or not.
 
-  $ cd ..
   $ mkdir nostd && cd nostd
   $ touch empty.ml
   $ otterface --mock-stdlib -- ocamlc -nopervasives -nostdlib -c empty.ml
