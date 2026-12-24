@@ -94,7 +94,9 @@ let setup_env ~opens name =
   Compmisc.initial_env ()
 
 let run stubs hooks includes opens exe out inputs =
-  let ocamlc = { Ocamlc.exe; includes; opens; nostdlib = false } in
+  let ocamlc =
+    { Ocamlc.exe; includes; opens; nostdlib = false; nopervasives = false }
+  in
   Ocamlc.check_version ~tool:"mockerface" ocamlc;
   init_load_path includes;
   let sources = List.concat_map Source.load inputs in

@@ -9,6 +9,9 @@ type t = {
   nostdlib : bool;
       (** Compile with [-nostdlib]: the standard library directory is not on the
           load path. *)
+  nopervasives : bool;
+      (** Compile every unit with [-nopervasives] (and no [opens]), not only
+          those of {!nopervasives}. *)
 }
 
 exception Error of string

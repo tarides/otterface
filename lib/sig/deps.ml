@@ -24,10 +24,11 @@ let module_map entries =
    [Stdlib.Option] (Typemod.initial_env). The source analysed is not bound
    again, since a unit does not see itself: in [either.mli], [Either] is
    [Stdlib.Either]. *)
-let direct_deps module_map ~sources ~opens ~is_mock (s : Source.t) =
+let direct_deps module_map ~nopervasives ~sources ~opens ~is_mock (s : Source.t)
+    =
   Depend.free_structure_names := SSet.empty;
   let bound =
-    if Ocamlc.nopervasives s.name then module_map
+    if nopervasives || Ocamlc.nopervasives s.name then module_map
     else
       let opened =
         List.fold_left
@@ -47,7 +48,7 @@ let direct_deps module_map ~sources ~opens ~is_mock (s : Source.t) =
 
 let names sources = List.map (fun (s : Source.t) -> s.name) sources
 
-let deps ~opens ~maps ~is_mock sources =
+let deps ~nopervasives ~opens ~maps ~is_mock sources =
   with_no_alias_deps (fun () ->
       let map =
         module_map
@@ -55,17 +56,21 @@ let deps ~opens ~maps ~is_mock sources =
       in
       List.map
         (fun (s : Source.t) ->
-          (s.name, direct_deps map ~sources:(names sources) ~opens ~is_mock s))
+          ( s.name,
+            direct_deps map ~nopervasives ~sources:(names sources) ~opens
+              ~is_mock s ))
         sources)
 
-let externals ?(opens = []) ~maps sources =
+let externals ?(nopervasives = false) ?(opens = []) ~maps sources =
   let names = names sources in
-  deps ~opens ~maps ~is_mock:(fun n -> not (List.mem n names)) sources
+  deps ~nopervasives ~opens ~maps
+    ~is_mock:(fun n -> not (List.mem n names))
+    sources
   |> List.concat_map snd |> List.sort_uniq compare
 
-let graph ?(opens = []) ~maps sources =
+let graph ?(nopervasives = false) ?(opens = []) ~maps sources =
   let names = names sources in
-  deps ~opens ~maps ~is_mock:(fun n -> List.mem n names) sources
+  deps ~nopervasives ~opens ~maps ~is_mock:(fun n -> List.mem n names) sources
 
 let sort graph =
   let state = Hashtbl.create 16 in
@@ -88,4 +93,5 @@ let sort graph =
   List.iter (fun (name, _) -> visit [] name) graph;
   List.rev !sorted
 
-let order ?opens ~maps sources = sort (graph ?opens ~maps sources)
+let order ?nopervasives ?opens ~maps sources =
+  sort (graph ?nopervasives ?opens ~maps sources)

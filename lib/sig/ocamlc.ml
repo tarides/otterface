@@ -3,6 +3,7 @@ type t = {
   includes : string list;
   opens : string list;
   nostdlib : bool;
+  nopervasives : bool;
 }
 
 exception Error of string
@@ -47,7 +48,7 @@ let compile ?(quiet = false) ?(flags = []) t ~dir ~name file =
     @ flags @ [ "-I"; dir ]
     @ (if t.nostdlib then [ "-nostdlib" ] else [])
     @ List.concat_map (fun d -> [ "-I"; d ]) t.includes
-    @ (if nopervasives name then [ "-nopervasives" ]
+    @ (if t.nopervasives || nopervasives name then [ "-nopervasives" ]
        else
          List.concat_map
            (fun m -> if m = name then [] else [ "-open"; m ])

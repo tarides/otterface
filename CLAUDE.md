@@ -320,9 +320,14 @@ Rules, each from a real failure:
   (`Check.init_load_path`): without the standard library directory when
   every command has `-nostdlib` (dune's alias modules), or the support
   units below were mocked and their mocks named an `Obj` that nothing
-  provides with `--mock-stdlib`; and without opening Stdlib when every
-  command has `-nopervasives`, or building an environment failed where no
-  Stdlib can be found;
+  provides with `--mock-stdlib`; and without opening Stdlib when none is on
+  that load path, or building an environment failed;
+- the mocks are compiled and read by `Deps` without opening Stdlib only
+  when the commands see none (`Check.t.nopervasives`, `Ocamlc.t`), never
+  merely because every command has `-nopervasives`: printed text assumes
+  Stdlib open, since Printtyp drops `Stdlib.` from a path whose last name
+  is unbound (`Out_type.non_shadowed_stdlib`), so `Stdlib.Obj.t` prints
+  `Obj.t` either way;
 - the unit is checked up to translation (`-stop-after lambda`), and
   `Camlinternal*` units are never seeded: compiling `Lazy.force` needs
   `CamlinternalLazy.force_lazy_block`, which typing alone never asks for;

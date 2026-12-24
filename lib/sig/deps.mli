@@ -4,6 +4,7 @@
 exception Cycle of string list
 
 val order :
+  ?nopervasives:bool ->
   ?opens:string list ->
   maps:(string * Parsetree.signature) list ->
   Source.t list ->
@@ -17,10 +18,12 @@ val order :
     [Stdlib.List.map], counts as a dependency on [Stdlib__Seq] or
     [Stdlib__List]; so are the modules of [opens] ([-open], applied after
     [Stdlib]). Module aliases alone are not dependencies: mocks are compiled
-    with [-no-alias-deps]. Raises [Cycle] with the modules of a dependency
-    cycle. *)
+    with [-no-alias-deps]. With [~nopervasives:true], no source opens [Stdlib]
+    (nor [opens]), as when every unit is compiled with [-nopervasives]. Raises
+    [Cycle] with the modules of a dependency cycle. *)
 
 val externals :
+  ?nopervasives:bool ->
   ?opens:string list ->
   maps:(string * Parsetree.signature) list ->
   Source.t list ->
@@ -29,6 +32,7 @@ val externals :
     found as in {!order}, that are not among [sources]; sorted. *)
 
 val graph :
+  ?nopervasives:bool ->
   ?opens:string list ->
   maps:(string * Parsetree.signature) list ->
   Source.t list ->

@@ -36,6 +36,7 @@ let run verbose mock_stdlib source_names output args =
       includes = [];
       opens = [];
       nostdlib = false;
+      nopervasives = false;
     };
   let work = Filename.temp_dir "otterface" "" in
   (* An interrupt is an exception, so that the work directory is removed as on

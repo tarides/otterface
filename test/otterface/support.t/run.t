@@ -41,3 +41,35 @@ found.
   $ ocamlc -nopervasives -nostdlib -c base.ml
   $ otterface -- ocamlc -nopervasives -nostdlib -c -I . user.ml
   module Base : sig type t val a : t end
+
+The same with Stdlib mocked: the mocks too are compiled without opening
+Stdlib, which the command cannot see.
+
+  $ otterface --mock-stdlib -o user.mlo -- ocamlc -nopervasives -nostdlib -c -I . user.ml
+  $ cat user.mlo
+  module Base : sig type t val a : t end
+  $ mockerface user.mlo -o mocks
+  $ ocamlc -c -nopervasives -nostdlib -nocwd -I mocks user.ml && echo compiles
+  compiles
+
+A unit compiled with -nopervasives alone sees Stdlib without opening it:
+its support units are mocked as for any other unit.
+
+  $ printf 'let f = function lazy x -> x\nlet g l = Stdlib.Lazy.force l\n' > lz.ml
+  $ otterface -o lz.mlo -- ocamlc -nopervasives -c lz.ml
+  $ cat lz.mlo
+  module CamlinternalLazy : sig val force_lazy_block : 'a lazy_t -> 'a end
+  module Stdlib__Lazy :
+  sig type 'a t external force : 'a t -> 'a = "%lazy_force" end
+  $ mockerface lz.mlo -o lzmocks
+  $ ocamlc -c -nopervasives -nostdlib -nocwd -I ../real -I lzmocks lz.ml && echo compiles
+  compiles
+  $ otterface --mock-stdlib -o lzs.mlo -- ocamlc -nopervasives -c lz.ml
+  $ cat lzs.mlo
+  module Stdlib : sig module Lazy = Stdlib__Lazy end
+  module CamlinternalLazy : sig val force_lazy_block : 'a lazy_t -> 'a end
+  module Stdlib__Lazy :
+  sig type 'a t external force : 'a t -> 'a = "%lazy_force" end
+  $ mockerface lzs.mlo -o lzsmocks
+  $ ocamlc -c -nopervasives -nostdlib -nocwd -I lzsmocks lz.ml && echo compiles
+  compiles

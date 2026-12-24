@@ -19,6 +19,8 @@ type t = {
       (** Where a check compiles the units ([work/check]); for a library, on the
           load path after the mocks. *)
   mockdir : Mockdir.t;
+  nopervasives : bool;
+      (** The commands see no Stdlib: the mocks do not open it. *)
   env : Env.t Lazy.t;
   stdlib_map : (string * Parsetree.signature) list Lazy.t;
   memo : (string, bool) Hashtbl.t;
@@ -83,16 +85,25 @@ let includes units =
         (u.cmd.includes @ u.cmd.hidden))
     [] units
 
+let every flag units = List.for_all (fun u -> List.mem flag u.cmd.flags) units
+
+let sees_stdlib () =
+  match Load_path.find_normalized "stdlib.cmi" with
+  | _ -> true
+  | exception Not_found -> false
+
 (* Units are looked up and printed as the commands see them: without the
    standard library directory when every command has [-nostdlib], or the
    compiler's support units, which name [Obj], would be mocked for a unit
    that cannot see them (dune's alias modules); and without opening Stdlib
-   when every command has [-nopervasives] ([Compmisc.initial_env]), or
-   building an environment fails where no Stdlib can be found. *)
+   when none is on that load path ([Compmisc.initial_env] fails to open
+   it). Only then are the mocks read by Deps and compiled without opening
+   Stdlib: printed text assumes it open, since Printtyp drops [Stdlib.]
+   from a path whose last name is unbound ([Out_type.non_shadowed_stdlib]),
+   opened or not. *)
 let init_load_path units =
-  let all flag = List.for_all (fun u -> List.mem flag u.cmd.flags) units in
-  Clflags.nopervasives := all "-nopervasives";
-  Mockdir.init_load_path ~nostdlib:(all "-nostdlib") (includes units)
+  Mockdir.init_load_path ~nostdlib:(every "-nostdlib" units) (includes units);
+  Clflags.nopervasives := not (sees_stdlib ())
 
 (* The unit's directories are visible to some command, or hidden from all
    that see them: a unit only the -H directories of the commands provide. *)
@@ -142,6 +153,10 @@ let setup units mode ~work =
   let hidden_dir = Filename.concat work "hidden" in
   let hidden = Hashtbl.create 16 in
   let real_load_path () = init_load_path units in
+  let nopervasives =
+    real_load_path ();
+    not (sees_stdlib ())
+  in
   let place name =
     if mode = Full && Ocamlc.nopervasives name then stdlib
     else
@@ -164,6 +179,7 @@ let setup units mode ~work =
       includes = [ stdlib; visible; hidden_dir ];
       opens = [];
       nostdlib = true;
+      nopervasives;
     }
   in
   {
@@ -175,6 +191,7 @@ let setup units mode ~work =
     hidden_dir;
     out = Filename.concat work "check";
     mockdir = Mockdir.create ocamlc ~place;
+    nopervasives;
     env =
       lazy
         ((* Inclusion checks would report the real items' alerts. *)
@@ -293,7 +310,7 @@ let support = [ "CamlinternalLazy"; "CamlinternalOO"; "CamlinternalMod" ]
    units of the mode and the units checked. *)
 let rec close t ~outline mocks =
   let missing =
-    Deps.externals ~maps:(maps t) (sources mocks)
+    Deps.externals ~nopervasives:t.nopervasives ~maps:(maps t) (sources mocks)
     |> List.filter (fun n ->
         (not (List.mem n (real_units t.mode))) && not (List.mem n (units t)))
   in
@@ -364,10 +381,13 @@ let mocks t ~seed ~outline =
   in
   close t ~outline (fix r.types)
 
-(* Stdlib and CamlinternalFormatBasics first: every other mock opens Stdlib,
-   which Deps does not count as a dependency. *)
+(* Stdlib and CamlinternalFormatBasics first: every other mock opens Stdlib
+   (unless the commands see none), which Deps does not count as a
+   dependency. *)
 let sorted t mocks =
-  let graph = Deps.graph ~maps:(maps t) (sources mocks) in
+  let graph =
+    Deps.graph ~nopervasives:t.nopervasives ~maps:(maps t) (sources mocks)
+  in
   let names = Deps.sort graph in
   let first = [ "CamlinternalFormatBasics"; "Stdlib" ] in
   let names =

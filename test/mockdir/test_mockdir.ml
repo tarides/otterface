@@ -7,7 +7,13 @@ open Otterface_sig
 let dir = Filename.concat (Sys.getcwd ()) "mocks"
 
 let ocamlc =
-  { Ocamlc.exe = "ocamlc"; includes = []; opens = []; nostdlib = false }
+  {
+    Ocamlc.exe = "ocamlc";
+    includes = [];
+    opens = [];
+    nostdlib = false;
+    nopervasives = false;
+  }
 
 let () =
   let t = Mockdir.create ocamlc ~place:(fun _ -> dir) in

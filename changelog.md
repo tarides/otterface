@@ -2,6 +2,19 @@
 
 Completed work, most recent first.
 
+## 2026-12-24: -nopervasives units with dependencies under --mock-stdlib (#12)
+
+With `--mock-stdlib`, otterface stopped with "cannot find the interface of
+Stdlib" on a unit compiled with `-nopervasives -nostdlib` that imports
+another unit compiled the same way: whether a mock opened Stdlib depended
+only on its unit's name, so the mock of the dependency needed a Stdlib that
+the command cannot see. When no Stdlib is on the commands' load path, the
+mocks are now read for their dependencies and compiled without opening it.
+The rule added for #10, which printed interfaces without opening Stdlib
+whenever every command had `-nopervasives`, now applies only when no
+Stdlib is found either: printed text assumes Stdlib open, since the
+compiler's printer drops `Stdlib.` from a path whose last name is unbound.
+
 ## 2026-12-24: Units compiled with -nostdlib under --mock-stdlib (#10)
 
 With `--mock-stdlib`, otterface stopped on any unit compiled with
