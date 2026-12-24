@@ -314,6 +314,11 @@ let rec close t ~outline mocks =
     |> List.filter (fun n ->
         (not (List.mem n (real_units t.mode))) && not (List.mem n (units t)))
   in
+  (* A mock names Stdlib's units as if Stdlib were open: Printtyp writes
+     [Stdlib__Obj.t] as [Obj.t] whenever [Stdlib.Obj] can be found. With
+     Stdlib mocked, only its mock resolves them, so until it is among the
+     mocks, another missing name may be one of Stdlib's. *)
+  let missing = if List.mem "Stdlib" missing then [ "Stdlib" ] else missing in
   if missing = [] then mocks
   else
     close t ~outline

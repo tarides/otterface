@@ -328,6 +328,11 @@ Rules, each from a real failure:
   Stdlib open, since Printtyp drops `Stdlib.` from a path whose last name
   is unbound (`Out_type.non_shadowed_stdlib`), so `Stdlib.Obj.t` prints
   `Obj.t` either way;
+- with `--mock-stdlib`, `Check.close` loads Stdlib alone before any other
+  missing unit: a mock writes `Obj.t` for `Stdlib__Obj.t` whenever
+  `Stdlib.Obj` can be found, and with no real Stdlib map only Stdlib's mock
+  resolves it; a `-nopervasives` unit naming nothing of Stdlib does not
+  import it, yet the support units' mocks name `Obj`;
 - the unit is checked up to translation (`-stop-after lambda`), and
   `Camlinternal*` units are never seeded: compiling `Lazy.force` needs
   `CamlinternalLazy.force_lazy_block`, which typing alone never asks for;

@@ -77,3 +77,26 @@ its support units are mocked as for any other unit.
   $ mockerface lzs.mlo -o lzsmocks
   $ ocamlc -c -nopervasives -nostdlib -nocwd -I lzsmocks lz.ml && echo compiles
   compiles
+
+A unit compiled with -nopervasives that names nothing of Stdlib, with
+Stdlib mocked: the mocks of the support units name Obj for Stdlib__Obj
+(the compiler's printer writes it so whenever Stdlib.Obj can be found),
+which only the mock of Stdlib resolves, so Stdlib is mocked first.
+
+  $ printf 'let x = 1\n' > p.ml
+  $ otterface --mock-stdlib -o p.mlo -- ocamlc -nopervasives -c p.ml
+  $ cat p.mlo
+  $ mockerface p.mlo -o pmocks
+  $ ocamlc -c -nopervasives -nostdlib -nocwd -I pmocks p.ml && echo compiles
+  compiles
+
+The same when the standard library is reached only through -H: translation
+still finds the support units there.
+
+  $ otterface --mock-stdlib -o h.mlo -- ocamlc -nopervasives -nostdlib -c -I . -H "$OCAML_WHERE" user.ml
+  $ cat h.mlo
+  module Stdlib : sig  end
+  module Base : sig type t val a : t end
+  $ mockerface h.mlo -o hmocks
+  $ ocamlc -c -nopervasives -nostdlib -nocwd -I hmocks user.ml && echo compiles
+  compiles

@@ -2,6 +2,18 @@
 
 Completed work, most recent first.
 
+## 2026-12-24: -nopervasives units naming nothing of Stdlib under --mock-stdlib (#14)
+
+With `--mock-stdlib`, otterface stopped with "cannot find the interface of
+Obj" on a unit compiled with `-nopervasives` that names nothing of Stdlib,
+whether the standard library was visible or reached through `-H` (the case
+reported, whose cause is not `-H`). The mocks of the compiler's support
+units name `Obj` for `Stdlib__Obj`, as the compiler's printer writes it
+whenever `Stdlib.Obj` can be found, and with Stdlib mocked only Stdlib's
+mock resolves it; such a unit does not import Stdlib, so otterface looked
+for a unit `Obj`. A missing Stdlib is now mocked before any other missing
+unit.
+
 ## 2026-12-24: Imports copied from a dependency's interface (#13)
 
 otterface stopped with "cannot find the interface of Other" on a unit whose
