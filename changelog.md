@@ -2,6 +2,18 @@
 
 Completed work, most recent first.
 
+## 2026-12-25: Test the message for a .cmi printed as unparseable text
+
+The error raised when a `.cmi` prints as text that does not parse had no
+test, since no input was known to trigger it. A ppx or `-pp` hands the
+compiler an AST whose names need not be identifiers, and the compiler checks
+none of them: a value named `a b` compiles, then prints as `val ( a b ) :
+int`. `errors.t` now builds such a `.cmi` with a new helper,
+`test/binary_ast`, which writes an interface as a binary AST. The message
+named mockerface although otterface reaches it too, and blamed mockerface
+alone; it no longer names a tool and says that a name with no source form
+is the likely cause.
+
 ## 2026-12-24: -nopervasives units naming nothing of Stdlib under --mock-stdlib (#14)
 
 With `--mock-stdlib`, otterface stopped with "cannot find the interface of

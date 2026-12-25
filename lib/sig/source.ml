@@ -145,8 +145,9 @@ let of_cmi file =
         | None -> "?"
       in
       error
-        "%s: mockerface printed this interface as source that does not parse \
-         (line %d: %s); please report it"
+        "%s: this interface printed as source that does not parse (line %d: \
+         %s): a name in it may have no source form (made by a ppx or -pp), or \
+         this is a bug; please report it"
         file line text_line
   in
   [ { name = cmi.cmi_name; file; signature } ]

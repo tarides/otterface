@@ -81,6 +81,15 @@ through the abbreviation that would rename it).
   mockerface: error: type t is hidden by N.t, but type u re-exports it with its definition after it, which no source text can express
   [1]
 
+A ppx or -pp hands the compiler an AST, whose names need not be
+identifiers: a .cmi then holds a value no source can name, and its printed
+text does not parse.
+
+  $ binary_ast 'a b' ab.mli && ocamlc -c ab.mli
+  $ mockerface ab.cmi -o out
+  mockerface: error: ab.cmi: this interface printed as source that does not parse (line 1: val ( a b ) : int): a name in it may have no source form (made by a ppx or -pp), or this is a bug; please report it
+  [1]
+
 An input is never overwritten by its mock.
 
   $ printf '(* keep *)\nval x : int\n' > keep.mli

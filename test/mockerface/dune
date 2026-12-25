@@ -1,10 +1,11 @@
 (env
  (_
   (binaries
-   (../faithful/faithful.exe as faithful))))
+   (../faithful/faithful.exe as faithful)
+   (../binary_ast/binary_ast.exe as binary_ast))))
 
 (cram
- (deps %{bin:mockerface} %{bin:faithful})
+ (deps %{bin:mockerface} %{bin:faithful} %{bin:binary_ast})
  (setup_scripts ../env.sh))
 
 ; The dune recipe of doc/mockerface.md passes -I through (system ...), a

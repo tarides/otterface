@@ -22,7 +22,8 @@ val load : ?keep_externals:bool -> string -> t list
 
     Raises [Error] for another extension, a [.mli] whose name is not a module
     name, another top-level item in a [.mlo], or a [.cmi] printed as text that
-    does not parse; syntax errors in inputs raise the parser's exceptions.
+    does not parse (for example a name a ppx forged, which no source can spell);
+    syntax errors in inputs raise the parser's exceptions.
     {!Printer.Unprintable} escapes for a [.cmi] that has no source form. *)
 
 val parenthesize_aliases : Ast_mapper.mapper
