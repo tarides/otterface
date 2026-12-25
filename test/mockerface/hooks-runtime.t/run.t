@@ -56,12 +56,16 @@ refuse it).
   $ ./test.exe
   open_ #1, use #2, of its handle: true
 
-The runtime is compiled without locations: its digest does not depend on
-how the directory is spelled.
+Every .cmi is compiled without locations: its digest does not depend on
+where it was written, so d2, made with -I d1, also links with e1, made from
+the same input under another path.
 
   $ mockerface --hooks baz.mli -o ./e1
-  $ cmp d1/mockerface_runtime.cmi e1/mockerface_runtime.cmi && echo same
-  same
+  $ for f in d1/*.cmi; do cmp -s $f e1/${f#d1/} || echo "$f differs"; done
+  $ ocamlc -w -a -I e1 -I d2 e1/mockerface_runtime.cmo e1/mockerface_hooks__Baz.cmo \
+  >   e1/baz.cmo d2/mockerface_hooks__Bar.cmo d2/bar.cmo test.cmo -o e1.byte
+  $ ./e1.byte
+  open_ #1, use #2, of its handle: true
 
 A runtime that is not this mockerface's is refused before anything is
 written.

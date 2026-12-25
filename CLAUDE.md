@@ -94,7 +94,11 @@ If `_build` looks inconsistent (a target that dune will not rebuild), run
 The compiler is used in two ways: in-process through `compiler-libs` (parse,
 print, build typing environments) and as a subprocess (`ocamlc -c`) to
 compile and thereby check every generated file. The subprocess `ocamlc` must
-be the version the tool was built with (`Ocamlc.check_version`).
+be the version the tool was built with (`Ocamlc.check_version`). Both tools
+compile every file through `Ocamlc.compile`, with `-nocwd`, `-no-alias-deps`
+and `-no-keep-locs`: a `.cmi` holding locations has a digest that depends on
+how its path was spelled, so a directory made with `-I d1` would stop
+matching `d1` written again as `./d1`.
 
 Pipeline (`bin/mockerface/main.ml`):
 
@@ -218,8 +222,9 @@ each from a real failure:
 - the behaviour of a polymorphic function quantifies every variable, row
   variables included (`Tpoly` over `Ctype.free_variables`): an anonymous row
   variable in a polymorphic field is unbound;
-- the runtime is compiled with `-no-keep-locs` and without `-open` or `-I`:
-  with locations, its digest depends on how the directory was spelled;
+- the runtime is compiled without `-open` or `-I`, and like every file
+  without locations: its digest must be `Runtime.expected_crc` whatever
+  directory it is written into and whatever the run's options;
 - the hooks of a functor `Make` live outside its body, in `Make_`: each
   application runs the body again, so state made there is not the state a
   test reaches. A behaviour is a first-class functor over the parameters,
@@ -367,7 +372,9 @@ Rules, each from a real failure:
   `Mlo` compares them with Parsetree names.
 
 `OTTERFACE_DEBUG=1` prints every check's mocks and why it failed, and keeps
-the scratch directory.
+the scratch directory. A mock's `.cmi` holds no locations, so an error about
+a declaration of a mock (an `Includemod` report's "Actual declaration") does
+not say where it is: find it in the printed mock.
 
 ## Gotchas
 

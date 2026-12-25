@@ -61,9 +61,7 @@ let raise = raise
 let compile ?quiet (ocamlc : Ocamlc.t) ~dir =
   let ml = Filename.concat dir (file_name ^ ".ml") in
   Mockdir.write ml source;
-  Ocamlc.compile ?quiet ~flags:[ "-no-keep-locs" ]
-    { ocamlc with opens = []; includes = [] }
-    ~dir ~name ml
+  Ocamlc.compile ?quiet { ocamlc with opens = []; includes = [] } ~dir ~name ml
 
 let crc cmi =
   let { Cmi_format.cmi_name; cmi_crcs; _ } = Cmi_format.read_cmi cmi in

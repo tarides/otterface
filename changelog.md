@@ -2,6 +2,21 @@
 
 Completed work, most recent first.
 
+## 2026-12-25: Compile every mock without locations
+
+Only the hooks' runtime was compiled with `-no-keep-locs`. Every other
+`.cmi` kept its source locations, so its digest depended on how its path was
+spelled. A directory made with `-I d1` records the digests of the `d1` mocks
+it mentions, and after `d1` was written again as `./d1` it no longer linked
+with it ("inconsistent assumptions over interface Baz"). `Ocamlc.compile`,
+through which both tools compile every file, now passes `-no-keep-locs`
+itself, and its `?flags` parameter, used only for that, is gone.
+`hooks-runtime.t` checks that every `.cmi` of a directory is the same when
+written under another path, and that the result links with a directory made
+against the first. The flag changes only the `.cmi`. `OTTERFACE_DEBUG` and
+compiler errors no longer give the location of a declaration read from a
+mock's `.cmi`, but `OTTERFACE_DEBUG` prints every mock anyway.
+
 ## 2026-12-25: Test the message for a .cmi printed as unparseable text
 
 The error raised when a `.cmi` prints as text that does not parse had no

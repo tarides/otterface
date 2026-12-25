@@ -10,8 +10,9 @@ val file_name : string
 
 val compile : ?quiet:bool -> Otterface_sig.Ocamlc.t -> dir:string -> unit
 (** [compile ocamlc ~dir] writes [mockerface_runtime.ml] into [dir] and compiles
-    it there, without locations ([-no-keep-locs]), [-open] or extra [-I]: its
-    digest depends only on its text and the compiler. Raises [Ocamlc.Error]. *)
+    it there without [-open] or extra [-I], and without locations, as
+    [Ocamlc.compile] compiles every file ([-no-keep-locs]): its digest depends
+    only on its text and the compiler. Raises [Ocamlc.Error]. *)
 
 val crc : string -> Digest.BLAKE128.t
 (** [crc cmi]: the digest of the interface in the [.cmi] file [cmi]. *)

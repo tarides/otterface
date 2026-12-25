@@ -42,10 +42,9 @@ let capture exe args =
       in
       (status, In_channel.with_open_bin out In_channel.input_all))
 
-let compile ?(quiet = false) ?(flags = []) t ~dir ~name file =
+let compile ?(quiet = false) t ~dir ~name file =
   let args =
-    [ "-c"; "-nocwd"; "-no-alias-deps"; "-w"; "-a" ]
-    @ flags @ [ "-I"; dir ]
+    [ "-c"; "-nocwd"; "-no-alias-deps"; "-no-keep-locs"; "-w"; "-a"; "-I"; dir ]
     @ (if t.nostdlib then [ "-nostdlib" ] else [])
     @ List.concat_map (fun d -> [ "-I"; d ]) t.includes
     @ (if t.nopervasives || nopervasives name then [ "-nopervasives" ]

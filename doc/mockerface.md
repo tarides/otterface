@@ -46,6 +46,11 @@ real `.cmi` files may be.) `mockerface --help` lists the options.
   such a type, a type so hidden that has a constraint
   (`type 'a t constraint 'a = < .. >`), or one re-exported with its
   definition after the declaration that hides it (`type u = t = A | B`).
+- Every `.cmi` is compiled without locations (`-no-keep-locs`), so its
+  digest does not depend on where it was written: a directory made with
+  `-I d1` still links with `d1` written again under another spelling of its
+  path (`-o ./d1`). Compiler messages then give no location for a
+  declaration of a mock read from its `.cmi`.
 - The `ocamlc` used must be the OCaml version mockerface was built with.
 - Exit status: 0 on success, 1 on an error reported on standard error, 124
   on a command-line error, 125 on an internal error (a bug).
@@ -336,8 +341,9 @@ ocamlc -I d1 -I d2 d1/mockerface_runtime.cmo d1/mockerface_hooks__Baz.cmo d1/baz
   d2/mockerface_hooks__Bar.cmo d2/bar.cmo test.ml -o test.byte
 ```
 
-The runtime is compiled with `-no-keep-locs`, so that its digest depends
-only on its text and the compiler, not on where it was written. A runtime
+The runtime, like every mock, is compiled with `-no-keep-locs`, so that its
+digest depends only on its text and the compiler, not on where it was
+written. A runtime
 found with another digest (another mockerface, edited, or compiled again
 with locations, as `ocamlopt d1/mockerface_runtime.ml` does) is refused
 before anything is written:
