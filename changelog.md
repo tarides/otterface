@@ -2,6 +2,23 @@
 
 Completed work, most recent first.
 
+## 2026-12-25: 0.1.2, the fixes for issues #2 to #14
+
+0.1.2 released the fixes made since 0.1.1, each described in an entry
+below. Interfaces that printed as text that does not parse or reads back as
+another type (`t/2`, an alias in an arrow's result) now print as source
+that recompiles (#3, #6). otterface no longer stops on units using keyword
+operators (#2), on submodules named like Stdlib modules (#4), on signatures
+copying a C external of a dependency (#5), on dependencies named like a
+Stdlib module (#11), on imports copied from a dependency's interface (#13),
+or under `--mock-stdlib` on units compiled with `-nostdlib` or
+`-nopervasives` (#10, #12, #14). Every mock is compiled without locations,
+so a directory of mocks links with mocks written again under another path.
+doc/otterface.md shows how to take a library's commands from dune's trace
+(#7) and where to find a unit's own C functions (#8); for the trace recipe
+and its test, the package now requires dune 3.22. The command-line options
+did not change.
+
 ## 2026-12-25: Compile every mock without locations
 
 Only the hooks' runtime was compiled with `-no-keep-locs`. Every other
