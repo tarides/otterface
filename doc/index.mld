@@ -20,6 +20,6 @@ mockerface foo.mlo -o mocks                        # mocks of it
 
 {1 Manuals}
 
-- {{:https://github.com/tarides/otterface/blob/v0.1.2/doc/otterface.md}otterface}
-- {{:https://github.com/tarides/otterface/blob/v0.1.2/doc/mockerface.md}mockerface}
+- {{:https://github.com/tarides/otterface/blob/v0.1.3/doc/otterface.md}otterface}
+- {{:https://github.com/tarides/otterface/blob/v0.1.3/doc/mockerface.md}mockerface}
 - {{:https://github.com/tarides/otterface}the repository}, with its README

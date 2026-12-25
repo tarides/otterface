@@ -2,6 +2,12 @@
 
 Completed work, most recent first.
 
+## 2026-12-25: 0.1.3, tests pass on AFL-instrumented compilers
+
+0.1.3 replaced 0.1.2 before 0.1.2 reached opam: opam-repository's CI
+failed 0.1.2's tests on an AFL-instrumented compiler (entry below). The
+tools are the same as in 0.1.2.
+
 ## 2026-12-25: support.t passes on an AFL-instrumented compiler
 
 opam-repository's CI failed 0.1.2's tests on its AFL-instrumented 5.5
