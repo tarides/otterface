@@ -61,7 +61,7 @@ its support units are mocked as for any other unit.
   >   f=force_gen; else f=force_lazy_block; fi
   $ grep -c "val $f :" lz.mlo
   1
-  $ grep -v '^module CamlinternalLazy' lz.mlo
+  $ awk '/^module /{skip = /^module CamlinternalLazy/} !skip' lz.mlo
   module Stdlib__Lazy :
   sig type 'a t external force : 'a t -> 'a = "%lazy_force" end
   $ mockerface lz.mlo -o lzmocks
@@ -70,7 +70,7 @@ its support units are mocked as for any other unit.
   $ otterface --mock-stdlib -o lzs.mlo -- ocamlc -nopervasives -c lz.ml
   $ grep -c "val $f :" lzs.mlo
   1
-  $ grep -v '^module CamlinternalLazy' lzs.mlo
+  $ awk '/^module /{skip = /^module CamlinternalLazy/} !skip' lzs.mlo
   module Stdlib : sig module Lazy = Stdlib__Lazy end
   module Stdlib__Lazy :
   sig type 'a t external force : 'a t -> 'a = "%lazy_force" end

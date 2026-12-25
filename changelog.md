@@ -2,6 +2,15 @@
 
 Completed work, most recent first.
 
+## 2026-12-25: support.t passes on an AFL-instrumented compiler
+
+opam-repository's CI failed 0.1.2's tests on its AFL-instrumented 5.5
+compiler. `support.t` printed a `.mlo` without its `CamlinternalLazy`
+module by dropping the line that starts it, and with AFL that module names
+`force_gen : only_val:bool -> 'a lazy_t -> 'a`, which no longer fits on one
+line: its `sig ... end` line was left in the output. The test now drops the
+module whole, whatever its line breaks.
+
 ## 2026-12-25: 0.1.2, the fixes for issues #2 to #14
 
 0.1.2 released the fixes made since 0.1.1, each described in an entry
