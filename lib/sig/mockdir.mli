@@ -32,6 +32,11 @@ val create : Ocamlc.t -> place:(string -> string) -> t
 val cmi : t -> string -> string
 (** [cmi t name]: the compiled mock of [name]. *)
 
+val compilation : t -> string -> int option
+(** [compilation t name] identifies the compilation that made the compiled mock
+    of [name]: it changes whenever {!compile} compiles it again, even in a call
+    that then raises [Failed]. [None] when it is not compiled. *)
+
 val compile :
   ?quiet:bool -> t -> (string * string * string list) list -> string list
 (** [compile t mocks] makes the directories hold exactly the compiled [mocks],

@@ -296,15 +296,20 @@ order into `work/check` against the mocks; `Prune.start_merged` and
 `Prune.run` shrink the merge again under that check; then step 5, with the
 `used` of every unit.
 
-A check (`Check.check`, memoized on the mock texts): `Mockdir.compile`
-recompiles the changed mocks and their dependents (old and new); each
-recompiled mock must be matched by its real interface (`Includemod`); the
-unit (each unit of a library, in build order) is compiled against the mocks
-alone and its fingerprint compared.
+A check (`Check.check`, memoized on a digest of the mock texts):
+`Mockdir.compile` recompiles the changed mocks and their dependents (old and
+new); each mock must be matched by its real interface (`Includemod`), the
+verdict kept for as long as the mock's compilation
+(`Mockdir.compilation`) is the same, failures included: a mock is not
+recompiled when the next check leaves it as it was, nor when a call that
+failed compiled it before failing; the unit (each unit of a library, in
+build order) is compiled against the mocks alone and its fingerprint
+compared.
 
 `test/ddmin` checks `Ddmin` (1-minimality, order, removing everything
 first); `test/mockdir` checks that after a mock fails to compile, the mocks
-it made stale are recompiled by the next call; `test/merge` checks
+it made stale are recompiled by the next call, and that
+`Mockdir.compilation` changes exactly when a mock is compiled again; `test/merge` checks
 `Mock.merge`. All run in `runtest`.
 
 Rules, each from a real failure:

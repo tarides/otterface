@@ -44,9 +44,20 @@ type t = {
   ocamlc : Ocamlc.t;
   place : string -> string;
   compiled : (string, string * string list) Hashtbl.t;
+  compilations : (string, int) Hashtbl.t;
+  mutable count : int;  (** Compilations so far. *)
 }
 
-let create ocamlc ~place = { ocamlc; place; compiled = Hashtbl.create 16 }
+let create ocamlc ~place =
+  {
+    ocamlc;
+    place;
+    compiled = Hashtbl.create 16;
+    compilations = Hashtbl.create 16;
+    count = 0;
+  }
+
+let compilation t name = Hashtbl.find_opt t.compilations name
 
 let base t name =
   let dir = t.place name in
@@ -57,6 +68,7 @@ let cmi t name = base t name ^ ".cmi"
 
 let forget t name =
   Hashtbl.remove t.compiled name;
+  Hashtbl.remove t.compilations name;
   List.iter
     (fun ext ->
       let file = base t name ^ ext in
@@ -93,6 +105,8 @@ let compile ?quiet t mocks =
           with
           | () ->
               Hashtbl.replace t.compiled name (text, deps);
+              t.count <- t.count + 1;
+              Hashtbl.replace t.compilations name t.count;
               go (name :: changed) rest
           | exception Ocamlc.Error msg ->
               (* The modules after it are not compiled now; those that the

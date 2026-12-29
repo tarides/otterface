@@ -2,6 +2,18 @@
 
 Completed work, most recent first.
 
+## 2026-12-29: a mock whose real interface did not match it fails every check that keeps it
+
+A check matched each real interface only against the mocks it had just
+recompiled. A mock is not recompiled when the next check leaves its text as
+it was, so a mock whose match had failed passed the next check that kept
+it: a pruning candidate could pass wrongly, and an interface written by
+hand that the real one does not match got past the match. The same held
+for a mock compiled in a call that then failed on another mock, which the
+next call does not report as recompiled. The verdict is now kept per
+compilation of the mock (`Mockdir.compilation`, new), failures included,
+and every mock of a check is matched unless its verdict still holds.
+
 ## 2026-12-29: type sharing in an inferred signature is printed as an alias (#19)
 
 otterface stopped on a unit whose dependency has an inferred signature in

@@ -24,6 +24,9 @@ type t = {
   env : Env.t Lazy.t;
   stdlib_map : (string * Parsetree.signature) list Lazy.t;
   memo : (string, bool) Hashtbl.t;
+  matched : (string, int * (unit, string) result) Hashtbl.t;
+      (** Whether each real interface matched its mock, and the compilation of
+          the mock it was matched against ({!Mockdir.compilation}). *)
   mutable checks : int;
 }
 
@@ -204,6 +207,7 @@ let setup units mode ~work =
         (real_load_path ();
          Mockdir.real_maps [] []);
     memo = Hashtbl.create 256;
+    matched = Hashtbl.create 64;
     checks = 0;
   }
 
@@ -443,15 +447,26 @@ let run t mocks texts =
       ^ String.concat "" (List.map (fun (n, x, _) -> n ^ ":\n" ^ x) texts));
   match Mockdir.compile ~quiet:(not debug) t.mockdir texts with
   | exception Mockdir.Failed (name, msg) -> why (Mock_fails (name, msg)) msg
-  | recompiled -> (
+  | _ -> (
+      (* A mock compiled when it was last matched is as it was then, and so
+         is the verdict: a mock whose match failed fails again when the next
+         check leaves it as it was. Not only the mocks this check recompiled:
+         a call that failed may have recompiled some before failing. *)
+      let matched (m : Mock.t) =
+        let now = Mockdir.compilation t.mockdir m.name in
+        match Hashtbl.find_opt t.matched m.name with
+        | Some (c, r) when Some c = now -> r
+        | _ ->
+            let r = matches t m in
+            Option.iter (fun c -> Hashtbl.replace t.matched m.name (c, r)) now;
+            r
+      in
       match
         List.find_map
           (fun (m : Mock.t) ->
-            if List.mem m.name recompiled then
-              match matches t m with
-              | Ok () -> None
-              | Error msg -> Some (m.name, msg)
-            else None)
+            match matched m with
+            | Ok () -> None
+            | Error msg -> Some (m.name, msg))
           mocks
       with
       | Some (name, msg) ->
