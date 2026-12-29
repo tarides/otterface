@@ -160,9 +160,43 @@ let rec drop_unnameable (sg : Types.signature) =
       | _ -> Some item)
     sg
 
+(* Printtyp writes [Foo__bar] as [Foo.Bar] whenever [Foo.Bar] is an alias of
+   [Foo__bar] in the printing environment
+   (Out_type.rewrite_double_underscore_paths), and [Compmisc.initial_env]
+   finds every [Foo] on the load path. [Foo] may be the unit itself (a path
+   to the unit being defined), or a unit its interface does not import: the
+   mock would then depend on a unit the real interface does not, a cycle when
+   [Foo] depends on the unit (a main module written by hand that applies a
+   functor of its library). Such a [Foo] is hidden by a local module with an
+   empty signature, so that the rewrite keeps [Foo__bar]. *)
+let hide_unimported env (cmi : Cmi_format.cmi_infos) =
+  let imported = List.map fst cmi.cmi_crcs in
+  (* What comes before the first [__] of [name], if that is not empty. *)
+  let prefix name =
+    let rec go i =
+      match String.index_from_opt name i '_' with
+      | Some j when j + 1 < String.length name && name.[j + 1] = '_' ->
+          if j > 0 then Some (String.sub name 0 j) else None
+      | Some j -> go (j + 1)
+      | None -> None
+    in
+    go 0
+  in
+  let hidden =
+    cmi.cmi_name
+    :: List.filter
+         (fun p -> not (List.mem p imported))
+         (List.filter_map prefix imported)
+  in
+  List.fold_left
+    (fun env n ->
+      Env.add_module (Ident.create_local n) Mp_present (Mty_signature []) env)
+    env
+    (List.sort_uniq String.compare hidden)
+
 let of_cmi file =
   let cmi = Cmi_format.read_cmi file in
-  let env = Compmisc.initial_env () in
+  let env = hide_unimported (Compmisc.initial_env ()) cmi in
   (* [Printtyp] escapes a keyword name ([\#match]) only once the lexer's
      keyword table is filled: whether a name is nameable must not depend on
      what the process parsed before. *)

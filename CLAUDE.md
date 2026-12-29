@@ -156,7 +156,13 @@ fragile part; `Printtyp` alone does not. The rules, each from a real failure:
   `Stdlib.Arg` that `Printtyp` would produce, which is circular inside
   `Stdlib`);
 - `unshadow` rewrites aliases of a global unit shadowed by a local module
-  (`Misc.Stdlib`) to their unit name (`Stdlib__Format`).
+  (`Misc.Stdlib`) to their unit name (`Stdlib__Format`);
+- `Source.of_cmi` prints in an environment where the unit's own name, and
+  every `Foo` such that the interface imports a `Foo__bar` but not `Foo`,
+  are empty local modules: Printtyp writes `Foo__bar` as `Foo.Bar` whenever
+  that resolves (`Out_type.rewrite_double_underscore_paths`), a path to the
+  unit itself or to a unit the real interface does not import (cohttp-lwt's
+  `Cohttp_lwt.S.call` inside `Cohttp_lwt__Client`, a cycle).
 
 `test/mockerface/stdlib-roundtrip.t` is the gate: every Stdlib `.cmi` must
 print, recompile and reprint identically, and the result must be equivalent

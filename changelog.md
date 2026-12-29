@@ -2,6 +2,17 @@
 
 Completed work, most recent first.
 
+## 2026-12-29: a printed path never goes through a main module the interface does not import (#17)
+
+Both tools printed a wrapped library's `.cmi` with paths through its main
+module (`Lib__S.call` as `Lib.S.call`), which Printtyp rewrites whenever
+`Lib.S` is an alias of `Lib__S` on the load path: inside `Lib`, a path to
+the unit being defined; inside a sibling, a dependency its real interface
+does not have, and a cycle when `Lib` depends on that sibling (cohttp-lwt's
+`Cohttp_lwt`, whose main module applies `Client.Make`). A `.cmi` is now
+printed with the unit's own name, and every `Foo` such that it imports some
+`Foo__bar` but not `Foo`, hidden by an empty local module.
+
 ## 2026-12-29: a value no source can name is dropped from its mock (#16)
 
 Both tools refused a `.cmi` holding a value no source can name, and so
