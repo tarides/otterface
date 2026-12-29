@@ -2,6 +2,19 @@
 
 Completed work, most recent first.
 
+## 2026-12-29: type sharing in an inferred signature is printed as an alias (#19)
+
+otterface stopped on a unit whose dependency has an inferred signature in
+which typing made two places of a value's type one node (`List.mem x xs`
+makes `?x` and the list's elements one `string`): a unit naming one of them
+through an abbreviation names the other so too against the real interface,
+but not against a mock printed as text, so the very first check compared
+`String.t` with `string`. Mocks now print such a node as an alias,
+`val f : ?x:(string as 'a) -> 'a list -> bool` (new module `Sharing`, used
+by otterface only), and dropping an alias is a pruning operation, so the
+`.mlo` keeps only the aliases the unit observes; `Mock.merge` keeps those
+either mock keeps.
+
 ## 2026-12-29: a printed path never goes through a main module the interface does not import (#17)
 
 Both tools printed a wrapped library's `.cmi` with paths through its main

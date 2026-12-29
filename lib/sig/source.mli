@@ -8,14 +8,15 @@ type t = {
 
 exception Error of string
 
-val load : ?keep_externals:bool -> string -> t list
+val load : ?keep_externals:bool -> ?sharing:bool -> string -> t list
 (** [load file] reads one input:
     - a [.mlo]: one entry per top-level [module X : sig ... end] item;
     - a [.mli]: one entry, named after the file;
     - a [.cmi]: one entry, its signature printed with {!Printer} and parsed
       back. The load path must be initialised (see [Compmisc.init_path]). A
       value no source can name (a ppx's [_]) is dropped first, at any depth but
-      inside module types: no unit can use it.
+      inside module types: no unit can use it. With [~sharing:true], the nodes a
+      value's type shares are printed as aliases ({!Sharing}).
 
     In every entry, an [external] whose primitive is a C function becomes a
     [val]: a mock must link without that function. [%] builtins stay externals.

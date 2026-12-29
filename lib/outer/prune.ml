@@ -103,6 +103,7 @@ type feature =
   | Variance of int * int
   | Injectivity of int * int
   | Modtype of int
+  | Sharing of int * string  (** An alias of a value's type. *)
 
 let features sg =
   List.concat
@@ -135,6 +136,8 @@ let features sg =
                     else [])
                   ds)
          | Psig_modtype { pmtd_type = Some _; _ } -> [ Modtype i ]
+         | Psig_value vd ->
+             List.map (fun n -> Sharing (i, n)) (Mock.sharing_aliases vd)
          | _ -> [])
        sg)
 
@@ -171,6 +174,13 @@ let apply mock path sg kept =
           { item with psig_desc = Psig_type (rf, ds) }
       | Psig_modtype mtd when not (keep (Modtype i)) ->
           { item with psig_desc = Psig_modtype { mtd with pmtd_type = None } }
+      | Psig_value vd ->
+          let keep =
+            List.filter
+              (fun n -> keep (Sharing (i, n)))
+              (Mock.sharing_aliases vd)
+          in
+          { item with psig_desc = Psig_value (Mock.drop_aliases ~keep vd) }
       | _ -> item)
     sg
 

@@ -20,8 +20,9 @@ val run : ?log:(string -> unit) -> Check.t -> Mock.t list -> Mock.t list
     operation applies: removing a module; removing an item (each declaration of
     a recursive group separately); making a type abstract (with the real
     variance), dropping its manifest, dropping an abstract type's variance or
-    injectivity annotations; making a module type abstract; then the same inside
-    submodules and functor results. Functor parameters and module type
-    definitions are not entered: they are contravariant or invariant, and
+    injectivity annotations; making a module type abstract; dropping an alias
+    that shares a node of a value's type ({!Mock.sharing_aliases}); then the
+    same inside submodules and functor results. Functor parameters and module
+    type definitions are not entered: they are contravariant or invariant, and
     shrinking them would make the real interface stop matching. Constructors and
     fields are never removed. *)

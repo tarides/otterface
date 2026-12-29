@@ -101,3 +101,45 @@ let () =
     prerr_string ("merge a a differs:\n" ^ text (Mock.merge a a));
     exit 1
   end
+
+(* A value of an inferred signature, whose type shares two nodes: one mock
+   keeps one alias, the other the other; the merge keeps both. *)
+let () =
+  let dir = Filename.concat (Sys.getcwd ()) "shared" in
+  Mockdir.mkdir_p dir;
+  Mockdir.write
+    (Filename.concat dir "y.ml")
+    "let h a b c d = (a = 1 && b = 1 && a = b, c = \"\" && d = \"\" && c = d)\n";
+  if
+    Ocamlc.run ~quiet:false "ocamlc"
+      [ "-c"; "-nocwd"; Filename.concat dir "y.ml" ]
+    <> 0
+  then exit 1;
+  Mockdir.init_load_path [ dir ];
+  let m = Mock.load (Filename.concat dir "y.cmi") in
+  let map f (m : Mock.t) =
+    Mock.with_signature m
+      (List.map
+         (fun (item : Parsetree.signature_item) ->
+           match item.psig_desc with
+           | Psig_value vd -> { item with psig_desc = Psig_value (f vd) }
+           | _ -> item)
+         m.signature)
+  in
+  let a = map (Mock.drop_aliases ~keep:[ "a" ]) m
+  and b = map (Mock.drop_aliases ~keep:[ "b" ]) m
+  and none = map (Mock.drop_aliases ~keep:[]) m in
+  let check name found expected =
+    if Mock.text found <> expected then begin
+      prerr_string (name ^ " differs:\n" ^ Mock.text found);
+      exit 1
+    end
+  in
+  check "the inferred mock" m
+    "val h : (int as 'a) -> 'a -> (string as 'b) -> 'b -> (bool * bool)\n";
+  check "dropping b" a
+    "val h : (int as 'a) -> 'a -> string -> string -> (bool * bool)\n";
+  check "dropping every alias" none
+    "val h : int -> int -> string -> string -> (bool * bool)\n";
+  check "merge a b" (Mock.merge a b) (Mock.text m);
+  check "merge none none" (Mock.merge none none) (Mock.text none)

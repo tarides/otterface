@@ -21,7 +21,7 @@ let load cmi =
   let real = (Cmi_format.read_cmi cmi).cmi_sign in
   (* Checks stop after translation and never link: a C external stays one,
      as [include] and [module type of] copy it into the unit's signature. *)
-  match Source.load ~keep_externals:true cmi with
+  match Source.load ~keep_externals:true ~sharing:true cmi with
   | [ s ] ->
       with_signature
         { name = s.name; cmi; real; signature = []; text = lazy "" }
@@ -92,6 +92,79 @@ let strip_variance ~variance ~injectivity decl =
               if injectivity then Asttypes.NoInjectivity else i ) ))
         decl.ptype_params;
   }
+
+let occurs name ct =
+  let found = ref false in
+  let typ self t =
+    (match t.ptyp_desc with
+    | Ptyp_var n when n = name -> found := true
+    | _ -> ());
+    Ast_iterator.default_iterator.typ self t
+  in
+  let it = { Ast_iterator.default_iterator with typ } in
+  it.typ it ct;
+  !found
+
+(* The aliases [Sharing] inserts are on a constructor, a tuple, an arrow or a
+   package, and their variable does not occur inside: Printtyp's own aliases
+   are on an object or a variant, or close a cycle, and cannot be dropped. *)
+let sharing_aliases vd =
+  let found = ref [] in
+  let typ self t =
+    (match t.ptyp_desc with
+    | Ptyp_alias
+        ( ({
+             ptyp_desc =
+               Ptyp_constr _ | Ptyp_tuple _ | Ptyp_arrow _ | Ptyp_package _;
+             _;
+           } as inner),
+          name )
+      when not (occurs name.txt inner) ->
+        found := name.txt :: !found
+    | _ -> ());
+    Ast_iterator.default_iterator.typ self t
+  in
+  let it = { Ast_iterator.default_iterator with typ } in
+  it.typ it vd.pval_type;
+  List.rev !found
+
+let drop_aliases ~keep vd =
+  let dropped =
+    List.filter (fun n -> not (List.mem n keep)) (sharing_aliases vd)
+  in
+  if dropped = [] then vd
+  else
+    let inners = Hashtbl.create 4 in
+    let collect self t =
+      (match t.ptyp_desc with
+      | Ptyp_alias (inner, n) when List.mem n.txt dropped ->
+          Hashtbl.replace inners n.txt inner
+      | _ -> ());
+      Ast_iterator.default_iterator.typ self t
+    in
+    let it = { Ast_iterator.default_iterator with typ = collect } in
+    it.typ it vd.pval_type;
+    (* In a copy of an alias's type, an alias inside refers to its binder,
+       which stays where it was. *)
+    let unbind =
+      let typ m t =
+        match t.ptyp_desc with
+        | Ptyp_alias (_, n) -> { t with ptyp_desc = Ptyp_var n.txt }
+        | _ -> Ast_mapper.default_mapper.typ m t
+      in
+      { Ast_mapper.default_mapper with typ }
+    in
+    let typ m t =
+      match t.ptyp_desc with
+      | Ptyp_alias (inner, n) when List.mem n.txt dropped ->
+          m.Ast_mapper.typ m inner
+      | Ptyp_var n when List.mem n dropped ->
+          let copy = m.typ m (Hashtbl.find inners n) in
+          unbind.typ unbind copy
+      | _ -> Ast_mapper.default_mapper.typ m t
+    in
+    let m = { Ast_mapper.default_mapper with typ } in
+    { vd with pval_type = m.typ m vd.pval_type }
 
 let rec functor_result f (mty : module_type) =
   match mty.pmty_desc with
@@ -379,6 +452,11 @@ and merge_item skeleton a b =
           Psig_module
             { ma with pmd_type = functor_result (fun _ -> sg) ma.pmd_type };
       }
+  | Psig_value s, Psig_value va, Psig_value vb ->
+      (* Pruning only drops a value's aliases: the real one has them all, and
+         names them the same way in every mock. *)
+      let keep = sharing_aliases va @ sharing_aliases vb in
+      { a with psig_desc = Psig_value (drop_aliases ~keep s) }
   | ( _,
       Psig_modtype { pmtd_type = None; _ },
       Psig_modtype { pmtd_type = Some _; _ } ) ->

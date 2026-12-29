@@ -109,6 +109,14 @@ Stdlib's, after Mylib's own `Seq`) is written `Stdlib.Seq`, or, when it
 cannot be qualified, the unit stays under its unit name. The mocks that
 mockerface makes of such a `.mlo` do not stand in for the real interfaces.
 
+A dependency without an interface has an inferred signature, where typing
+may have made two places of a value's type one type: `List.mem x xs` makes
+`?x` and the list's elements one `string` in
+`val f : ?x:string -> string list -> bool`. A unit that names one of them
+through an abbreviation (`Import.String.t`) names the other so too. An
+alias says so: `val f : ?x:(string as 'a) -> 'a list -> bool`. The `.mlo`
+keeps such an alias only where the unit's types depend on it.
+
 Variants and records are kept whole or made abstract, never cut down: the
 real definition would no longer match. Constructors and fields the unit
 never builds, matches, reads or writes are marked `[@otterface.unused]`.
@@ -141,7 +149,8 @@ item at the same type, and each real interface still matches its mock.
   definitions are left whole, since shrinking them would demand more;
 - **1-minimal** for its operations: removing any one module or item, making
   any one type or module type abstract, dropping any one manifest, variance
-  or injectivity annotation breaks soundness or faithfulness. A minimum may
+  or injectivity annotation, or any one alias in a value's type (see
+  [the `.mlo`](#the-mlo)) breaks soundness or faithfulness. A minimum may
   not exist: OCaml signatures cannot say "x and f agree on some type"
   without naming it.
 

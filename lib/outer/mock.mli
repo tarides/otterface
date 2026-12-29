@@ -36,6 +36,19 @@ val strip_variance :
 (** Removes the variance ([+], [-]) and injectivity ([!]) annotations of the
     parameters, as asked. *)
 
+val sharing_aliases : Parsetree.value_description -> string list
+(** The variables of the aliases that share a node of the value's type
+    ([?x:(string as 'a) -> 'a list -> bool], see {!Otterface_sig.Sharing}), in
+    printing order: an alias on a type constructor, a tuple, an arrow or a
+    package whose variable does not occur inside it. Printtyp's own aliases (of
+    an object, a variant, a cycle) are not among them. *)
+
+val drop_aliases :
+  keep:string list -> Parsetree.value_description -> Parsetree.value_description
+(** [drop_aliases ~keep vd] unshares every node of {!sharing_aliases} not in
+    [keep]: the alias is replaced by its type, and each occurrence of its
+    variable by a copy of that type. *)
+
 val outline : t -> t
 (** Types made abstract, values, exceptions and extensions dropped, in every
     submodule: the start for a unit that the mocks mention but the unit does not
@@ -75,6 +88,7 @@ val merge : t -> t -> t
     either is kept, in the order of the real interface; a type declaration in
     both keeps the definition and the manifest that either has (when both are
     abstract, the variance and injectivity annotations that either has); a
-    module type, the definition if either has it; a submodule or functor result
-    in both is merged the same way. Reads the real [.cmi] again: the load path
-    must be initialised. *)
+    module type, the definition if either has it; a value, the aliases (see
+    {!sharing_aliases}) that either keeps; a submodule or functor result in both
+    is merged the same way. Reads the real [.cmi] again: the load path must be
+    initialised. *)

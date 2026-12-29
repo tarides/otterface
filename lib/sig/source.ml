@@ -194,7 +194,7 @@ let hide_unimported env (cmi : Cmi_format.cmi_infos) =
     env
     (List.sort_uniq String.compare hidden)
 
-let of_cmi file =
+let of_cmi ~sharing file =
   let cmi = Cmi_format.read_cmi file in
   let env = hide_unimported (Compmisc.initial_env ()) cmi in
   (* [Printtyp] escapes a keyword name ([\#match]) only once the lexer's
@@ -222,14 +222,19 @@ let of_cmi file =
          this is a bug; please report it"
         file line text_line
   in
+  (* [Printer.unshadow] only changes paths: [sign] has the shape of the
+     printed text. *)
+  let signature =
+    if sharing then Sharing.signature sign signature else signature
+  in
   [ { name = cmi.cmi_name; file; signature } ]
 
-let load ?(keep_externals = false) file =
+let load ?(keep_externals = false) ?(sharing = false) file =
   let sources =
     match Filename.extension file with
     | ".mlo" -> of_mlo file
     | ".mli" -> of_mli file
-    | ".cmi" -> of_cmi file
+    | ".cmi" -> of_cmi ~sharing file
     | ext ->
         error "%s: unsupported input %S (expected .mlo, .mli or .cmi)" file ext
   in

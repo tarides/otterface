@@ -377,7 +377,17 @@ Rules, each from a real failure:
   `Path.name` and `Printtyp` write `Stdlib.\#lsl` only once it is filled,
   which parsing a mock does, so the reference was printed `Stdlib.lsl` and
   every check `Stdlib.\#lsl`; the keys of `used` are not escaped, since
-  `Mlo` compares them with Parsetree names.
+  `Mlo` compares them with Parsetree names;
+- a mock prints as an alias each node a value's type shares
+  (`Source.load ~sharing`, `Sharing`; only otterface asks for it): typing
+  an implementation links the types it unifies, so an inferred `.cmi`
+  holds `?x:string -> string list -> bool` with one `string` node, and a
+  unit naming the list's elements `Import.String.t` names `?x` so too
+  against the real interface, `string` against a mock without the alias
+  (#19). The walk descends a `.cmi`'s argument types through their
+  `Tpoly (t, [])`. Each alias is a pruning feature (`Prune.Sharing`), so
+  the `.mlo` keeps only those the unit observes; `Mock.merge` keeps the
+  aliases either mock keeps.
 
 `OTTERFACE_DEBUG=1` prints every check's mocks and why it failed, and keeps
 the scratch directory. A mock's `.cmi` holds no locations, so an error about
