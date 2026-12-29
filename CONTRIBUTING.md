@@ -9,8 +9,8 @@ checks; it is written for AI coding agents but serves people too.
 ```sh
 opam exec -- dune build
 opam exec -- dune runtest
-opam exec -- dune build @selftest        # about three minutes
-opam exec -- dune build @selftest-full   # about 50 minutes
+opam exec -- dune build @selftest        # about five minutes
+opam exec -- dune build @selftest-full   # about 80 minutes
 ```
 
 `dune runtest` is the check a change must pass. The tests

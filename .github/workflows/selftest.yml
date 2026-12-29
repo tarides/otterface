@@ -1,4 +1,4 @@
-# The self-tests (test/self/otterface.sh), which take minutes to most of an
+# The self-tests (test/self/otterface.sh), which take minutes to over an
 # hour: they run on every push and pull request but are not a required
 # check, so they never block a merge.
 name: Self-tests

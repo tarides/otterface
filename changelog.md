@@ -2,6 +2,14 @@
 
 Completed work, most recent first.
 
+## 2026-12-29: the self-tests' durations as measured
+
+The documented durations of the self-tests were stale. `@selftest` took
+244 s on `main` before this work and 278 s after it, against the three
+minutes given; `@selftest-full` took 77 minutes after it, against 50.
+`CONTRIBUTING.md`, `CLAUDE.md`, `test/self/dune`, `test/self/otterface.sh`
+and the workflow's comment now say about five and about 80 minutes.
+
 ## 2026-12-29: errors name the dependency and say how to get past it
 
 When the unpruned mocks failed, otterface printed its diagnosis followed by
