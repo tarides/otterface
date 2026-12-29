@@ -515,8 +515,12 @@ let diagnose t mocks =
 
 let check t mocks =
   let texts = texts t mocks in
+  (* A digest, not the text: a unit of a large library runs thousands of
+     checks over hundreds of mocks, and a library keeps every unit's memo
+     until its merge is pruned. *)
   let key =
-    String.concat "\000" (List.map (fun (n, x, _) -> n ^ "\001" ^ x) texts)
+    Digest.string
+      (String.concat "\000" (List.map (fun (n, x, _) -> n ^ "\001" ^ x) texts))
   in
   match Hashtbl.find_opt t.memo key with
   | Some ok -> ok

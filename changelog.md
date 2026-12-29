@@ -2,6 +2,14 @@
 
 Completed work, most recent first.
 
+## 2026-12-29: the check memo no longer holds the mocks' text (#18)
+
+`Check.check` memoized each check's verdict on the text of all the mocks,
+concatenated, and a library kept every unit's memo until its merge was
+pruned: on the ocaml.org server (18 units, up to 336 mocks each) otterface
+reached 6.6 GB by the seventh unit and a second run was killed for lack of
+memory. The memo is now keyed by a digest of that text.
+
 ## 2026-12-25: 0.1.3, tests pass on AFL-instrumented compilers
 
 0.1.3 replaced 0.1.2 before 0.1.2 reached opam: opam-repository's CI
