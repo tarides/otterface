@@ -2,6 +2,17 @@
 
 Completed work, most recent first.
 
+## 2026-12-29: a value no source can name is dropped from its mock (#16)
+
+Both tools refused a `.cmi` holding a value no source can name, and so
+otterface stopped on every unit using a module that derives yojson without
+an `.mli`: ppx_deriving_yojson binds its functions again under a variable
+named `_`, which the inferred signature keeps as `val _`. Such a value is
+now dropped before printing (a value is kept when, printed alone, it parses
+back), since no unit can use it and the real interface still satisfies the
+mock. Other items no source can name are still refused; `binary_ast` makes
+such a type name for the test.
+
 ## 2026-12-29: an alias leading to another alias module is followed (#15)
 
 otterface stopped on a dependency naming a type through an alias that

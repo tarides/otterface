@@ -13,7 +13,9 @@ val load : ?keep_externals:bool -> string -> t list
     - a [.mlo]: one entry per top-level [module X : sig ... end] item;
     - a [.mli]: one entry, named after the file;
     - a [.cmi]: one entry, its signature printed with {!Printer} and parsed
-      back. The load path must be initialised (see [Compmisc.init_path]).
+      back. The load path must be initialised (see [Compmisc.init_path]). A
+      value no source can name (a ppx's [_]) is dropped first, at any depth but
+      inside module types: no unit can use it.
 
     In every entry, an [external] whose primitive is a C function becomes a
     [val]: a mock must link without that function. [%] builtins stay externals.
@@ -22,8 +24,8 @@ val load : ?keep_externals:bool -> string -> t list
 
     Raises [Error] for another extension, a [.mli] whose name is not a module
     name, another top-level item in a [.mlo], or a [.cmi] printed as text that
-    does not parse (for example a name a ppx forged, which no source can spell);
-    syntax errors in inputs raise the parser's exceptions.
+    does not parse (for example a type name a ppx forged, which no source can
+    spell); syntax errors in inputs raise the parser's exceptions.
     {!Printer.Unprintable} escapes for a [.cmi] that has no source form. *)
 
 val parenthesize_aliases : Ast_mapper.mapper

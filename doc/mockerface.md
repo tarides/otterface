@@ -46,6 +46,11 @@ real `.cmi` files may be.) `mockerface --help` lists the options.
   such a type, a type so hidden that has a constraint
   (`type 'a t constraint 'a = < .. >`), or one re-exported with its
   definition after the declaration that hides it (`type u = t = A | B`).
+- A value of a `.cmi` that no source can name, which a ppx or `-pp` can
+  make (ppx_deriving_yojson binds a variable named `_`), is dropped: no
+  unit can use it, and the real interface still satisfies the mock, which
+  is then not equivalent to it. Any other item no source can name leaves
+  printed text that does not parse, and the `.cmi` is refused.
 - Every `.cmi` is compiled without locations (`-no-keep-locs`), so its
   digest does not depend on where it was written: a directory made with
   `-I d1` still links with `d1` written again under another spelling of its

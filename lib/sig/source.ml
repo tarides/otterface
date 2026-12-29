@@ -127,10 +127,48 @@ let of_mli file =
     error "%s: %S is not a valid module name" file name;
   [ { name; file; signature = parse_interface ~file (read_file file) } ]
 
+(* A ppx or -pp hands the compiler an AST whose names need not be
+   identifiers: ppx_deriving_yojson binds a variable named [_]
+   ([Ppat_var "_"], not [Ppat_any]), so the inferred signature holds a value
+   [_]. No source can name such a value, so no unit uses it, and the real
+   interface still satisfies a mock without it. A name is nameable when the
+   value, printed alone, parses back. *)
+let nameable id (vd : Types.value_description) =
+  let vd = { vd with val_type = Predef.type_unit; val_kind = Val_reg } in
+  let text =
+    Format.asprintf "%a" Printtyp.signature [ Sig_value (id, vd, Exported) ]
+  in
+  match parse_interface ~file:"" text with
+  | _ -> true
+  | exception (Syntaxerr.Error _ | Lexer.Error _) -> false
+
+let rec drop_unnameable (sg : Types.signature) =
+  let rec modtype (mty : Types.module_type) : Types.module_type =
+    match mty with
+    | Mty_signature sg -> Mty_signature (drop_unnameable sg)
+    | Mty_functor (param, result) -> Mty_functor (param, modtype result)
+    | Mty_ident _ | Mty_alias _ -> mty
+  in
+  List.filter_map
+    (fun (item : Types.signature_item) ->
+      match item with
+      | Sig_value (id, vd, _) -> if nameable id vd then Some item else None
+      | Sig_module (id, pres, md, rs, vis) ->
+          Some
+            (Sig_module
+               (id, pres, { md with md_type = modtype md.md_type }, rs, vis))
+      | _ -> Some item)
+    sg
+
 let of_cmi file =
   let cmi = Cmi_format.read_cmi file in
   let env = Compmisc.initial_env () in
-  let text = Printer.signature env (Printer.unshadow env cmi.cmi_sign) in
+  (* [Printtyp] escapes a keyword name ([\#match]) only once the lexer's
+     keyword table is filled: whether a name is nameable must not depend on
+     what the process parsed before. *)
+  Lexer.init ();
+  let sign = drop_unnameable cmi.cmi_sign in
+  let text = Printer.signature env (Printer.unshadow env sign) in
   let signature =
     try parse_interface ~file:(file ^ " (printed)") text
     with (Syntaxerr.Error _ | Lexer.Error _) as exn ->

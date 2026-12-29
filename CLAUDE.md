@@ -103,7 +103,9 @@ matching `d1` written again as `./d1`.
 Pipeline (`bin/mockerface/main.ml`):
 
 1. `Source.load` (lib/sig) turns every input into `(module name, Parsetree
-   signature)`. A `.cmi` is printed with `Printer` and parsed back. Externals
+   signature)`. A `.cmi` is printed with `Printer` and parsed back, after
+   dropping the values no source can name (ppx_deriving_yojson's `val _`:
+   one that, printed alone, does not parse back). Externals
    of C functions are demoted to `val` here, for both levels; otterface's
    mocks keep them (`~keep_externals`), since its checks never link and
    `include` copies an external into the unit's signature.

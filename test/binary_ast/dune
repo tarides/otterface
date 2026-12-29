@@ -1,6 +1,6 @@
 ; binary_ast: writes an interface as a binary AST, the form a ppx or -pp
 ; hands the compiler, whose names need not be identifiers. Used by
-; test/mockerface/errors.t.
+; test/mockerface/errors.t and test/otterface/unnamed-value.t.
 
 (executable
  (name binary_ast)

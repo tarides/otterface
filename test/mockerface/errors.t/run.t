@@ -82,12 +82,20 @@ through the abbreviation that would rename it).
   [1]
 
 A ppx or -pp hands the compiler an AST, whose names need not be
-identifiers: a .cmi then holds a value no source can name, and its printed
-text does not parse.
+identifiers. A value no source can name is dropped: no unit can use it,
+and the real interface still satisfies the mock.
 
   $ binary_ast 'a b' ab.mli && ocamlc -c ab.mli
   $ mockerface ab.cmi -o out
-  mockerface: error: ab.cmi: this interface printed as source that does not parse (line 1: val ( a b ) : int): a name in it may have no source form (made by a ppx or -pp), or this is a bug; please report it
+  $ grep val out/ab.mli || echo no value
+  no value
+
+Any other item no source can name makes the printed text unparseable, and
+the input is refused.
+
+  $ binary_ast -type 'a b' abt.mli && ocamlc -c abt.mli
+  $ mockerface abt.cmi -o out
+  mockerface: error: abt.cmi: this interface printed as source that does not parse (line 1: type a b): a name in it may have no source form (made by a ppx or -pp), or this is a bug; please report it
   [1]
 
 An input is never overwritten by its mock.
