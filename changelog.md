@@ -2,6 +2,16 @@
 
 Completed work, most recent first.
 
+## 2026-12-29: an alias leading to another alias module is followed (#15)
+
+otterface stopped on a dependency naming a type through an alias that
+leads to another alias module (`Lib.Template.Row_type.t`, with dune's
+nested alias modules; `Y.Basic.t`, with a main module written by hand and
+compiled with `-open Y__`): `Deps.module_map` built each unit's alias map
+in an empty environment, so the chain stopped at the first alias module and
+the unit at its end was never mocked. Each unit's map is now built with the
+maps of the units its aliases start from, a cycle cut where it closes.
+
 ## 2026-12-29: the check memo no longer holds the mocks' text (#18)
 
 `Check.check` memoized each check's verdict on the text of all the mocks,

@@ -8,15 +8,67 @@ let with_no_alias_deps f =
   Clflags.no_alias_deps := true;
   Fun.protect ~finally:(fun () -> Clflags.no_alias_deps := saved) f
 
+let rec head = function
+  | Longident.Lident s -> Some s
+  | Ldot (l, _) -> head l.txt
+  | Lapply _ -> None
+
+(* The units a signature aliases, at any depth: [module X = Unit] or
+   [module X = Unit.Y] (a main module written by hand, compiled with
+   [-open Lib__], aliases [Lib__.Y]). *)
+let alias_targets signature =
+  let targets = ref SSet.empty in
+  let iter =
+    {
+      Ast_iterator.default_iterator with
+      module_type =
+        (fun self mty ->
+          (match mty.Parsetree.pmty_desc with
+          | Pmty_alias { txt; _ } -> (
+              match head txt with
+              | Some s -> targets := SSet.add s !targets
+              | None -> ())
+          | _ -> ());
+          Ast_iterator.default_iterator.module_type self mty);
+    }
+  in
+  iter.signature iter signature;
+  !targets
+
+(* Each entry's map is built with the maps of the entries it aliases, so that
+   [Lib.Template.Row_type.t] resolves through [Lib__Template]'s own aliases
+   to [Lib__Template__Row_type] (nested alias modules, as dune's
+   [(include_subdirs qualified)] makes). Built in an empty environment,
+   [Template] would be a leaf naming [Lib__Template] alone. A cycle of
+   aliases is cut where it closes. *)
 let module_map entries =
-  List.fold_left
-    (fun acc (name, signature) ->
-      let map = Depend.add_signature_binding SMap.empty signature in
-      let node =
-        Depend.weaken_map (SSet.singleton name) (Depend.make_node map)
-      in
-      SMap.add name node acc)
-    SMap.empty entries
+  let sigs =
+    List.fold_left (fun m (name, sg) -> SMap.add name sg m) SMap.empty entries
+  in
+  let memo = Hashtbl.create 16 in
+  let rec node visiting name signature =
+    match Hashtbl.find_opt memo name with
+    | Some n -> n
+    | None ->
+        let bound =
+          SSet.fold
+            (fun target bound ->
+              if target = name || List.mem target visiting then bound
+              else
+                match SMap.find_opt target sigs with
+                | None -> bound
+                | Some sg ->
+                    SMap.add target (node (name :: visiting) target sg) bound)
+            (alias_targets signature) SMap.empty
+        in
+        let map = Depend.add_signature_binding bound signature in
+        let n =
+          Depend.weaken_map (SSet.singleton name) (Depend.make_node map)
+        in
+        Hashtbl.replace memo name n;
+        n
+  in
+  SMap.mapi (fun name signature -> node [] name signature) sigs
 
 (* After the initial [open Stdlib] (and the [-open]s), the sources are bound
    again: the compiler adds the units of every directory but the standard
