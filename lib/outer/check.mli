@@ -23,6 +23,10 @@ val create :
 val interface : t -> string -> string option
 (** [interface t unit]: the interface written by hand for [unit], if any. *)
 
+val by_hand : string -> string
+(** [by_hand unit]: a sentence telling how to give [unit]'s interface written by
+    hand ([--interface]). *)
+
 val library : t list -> work:string -> t
 (** [library checks ~work]: the check of a library made of the units of [checks]
     (made by {!create}, whose references it reuses). A check compiles the mocks,
@@ -77,9 +81,10 @@ type outcome =
   | Mock_fails of string * string
       (** [(unit, why)]: the mock of [unit] does not compile, or the real
           interface does not match it. *)
-  | Unit_fails of string
+  | Unit_fails of string * string list
       (** Why the unit does not compile against the mocks, or resolves names
-          differently. *)
+          differently, and then the mocked units the paths of the differing
+          names start from. *)
 
 val diagnose : t -> Mock.t list -> outcome
 (** A check that says why it fails; not memoized. *)

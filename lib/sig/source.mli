@@ -29,6 +29,10 @@ val load : ?keep_externals:bool -> ?sharing:bool -> string -> t list
     spell); syntax errors in inputs raise the parser's exceptions.
     {!Printer.Unprintable} escapes for a [.cmi] that has no source form. *)
 
+val parse_mli : string -> Parsetree.signature
+(** [parse_mli file]: the signature of a [.mli], whatever its file name. Syntax
+    errors raise the parser's exceptions. *)
+
 val parenthesize_aliases : Ast_mapper.mapper
 (** Puts an alias that is the result of an arrow
     ([val f : 'a -> (< m : 'b > as 'b)]) in a tuple of one component, which

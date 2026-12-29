@@ -273,8 +273,22 @@ let checks t = t.checks
 let real_load_path t = init_load_path t.units
 let interface t name = List.assoc_opt name t.interfaces
 
-(* A unit's mock, from its interface written by hand if there is one. *)
-let load t name = Mock.load ?interface:(interface t name) (find_cmi name)
+let by_hand name =
+  Printf.sprintf
+    "If otterface cannot reproduce the interface of %s, write it by hand and \
+     give it with --interface %s=FILE (see otterface --help)."
+    name name
+
+(* A unit's mock, from its interface written by hand if there is one. A
+   [.cmi] that cannot be printed names its unit, and how to get past it. *)
+let load t name =
+  let cmi = find_cmi name in
+  match Mock.load ?interface:(interface t name) cmi with
+  | m -> m
+  | exception Printer.Unprintable msg ->
+      error "cannot print the interface of %s (%s): %s\n%s" name cmi msg
+        (by_hand name)
+  | exception Source.Error msg -> error "%s\n%s" msg (by_hand name)
 
 let whole t (m : Mock.t) =
   real_load_path t;
@@ -426,7 +440,43 @@ let texts t mocks =
     (fun (m : Mock.t) -> (m.name, Mock.text m, List.assoc m.name graph))
     mocks
 
-type outcome = Passes | Mock_fails of string * string | Unit_fails of string
+type outcome =
+  | Passes
+  | Mock_fails of string * string
+  | Unit_fails of string * string list
+
+(* The units that the paths of [facts] start from ([v:F.f : ...] from [F],
+   [c:A/Lib.t] from [Lib]), among [mocks]: the fingerprint reads
+   [Stdlib__X] as [X] (Walk.normalize). *)
+let involved mocks facts =
+  let head fact =
+    match String.index_opt fact ':' with
+    | None -> None
+    | Some i ->
+        let rest = String.sub fact (i + 1) (String.length fact - i - 1) in
+        let path =
+          match (String.sub fact 0 i, String.index_opt rest '/') with
+          | ("c" | "l"), Some j ->
+              String.sub rest (j + 1) (String.length rest - j - 1)
+          | _ -> rest
+        in
+        let stop =
+          List.fold_left
+            (fun stop c ->
+              match String.index_opt path c with
+              | Some k -> min stop k
+              | None -> stop)
+            (String.length path) [ '.'; '('; ' ' ]
+        in
+        Some (String.sub path 0 stop)
+  in
+  let heads = List.filter_map head facts in
+  List.filter_map
+    (fun (m : Mock.t) ->
+      if List.exists (fun h -> h = m.name || "Stdlib__" ^ h = m.name) heads then
+        Some m.name
+      else None)
+    mocks
 
 let debug = Sys.getenv_opt "OTTERFACE_DEBUG" <> None
 
@@ -511,7 +561,7 @@ let run t mocks texts =
             | Some output ->
                 Some
                   (why
-                     (Unit_fails (String.trim output))
+                     (Unit_fails (String.trim output, []))
                      (the u ^ " does not compile:\n" ^ String.trim output))
             | None ->
                 let found = (walk cmt cmti).fingerprint in
@@ -519,14 +569,17 @@ let run t mocks texts =
                 if found = expected then None
                 else
                   let minus a b = List.filter (fun x -> not (List.mem x b)) a in
+                  let lost = minus expected found
+                  and gained = minus found expected in
                   let msg =
                     String.concat "\n"
                       (((if library then u.cmd.name ^ ": " else "")
                        ^ "names resolve differently:")
-                       :: List.map (( ^ ) "- ") (minus expected found)
-                      @ List.map (( ^ ) "+ ") (minus found expected))
+                       :: List.map (( ^ ) "- ") lost
+                      @ List.map (( ^ ) "+ ") gained)
                   in
-                  Some (why (Unit_fails msg) msg)
+                  Some
+                    (why (Unit_fails (msg, involved mocks (lost @ gained))) msg)
           in
           match List.find_map unit_outcome t.units with
           | Some outcome -> outcome

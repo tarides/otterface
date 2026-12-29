@@ -23,13 +23,12 @@ let load ?interface cmi =
   (* Checks stop after translation and never link: a C external stays one,
      as [include] and [module type of] copy it into the unit's signature. *)
   let signature =
-    match
-      match interface with
-      | None -> Source.load ~keep_externals:true ~sharing:true cmi
-      | Some file -> Source.load ~keep_externals:true file
-    with
-    | [ s ] -> s.signature
-    | _ -> assert false
+    match interface with
+    | None -> (
+        match Source.load ~keep_externals:true ~sharing:true cmi with
+        | [ s ] -> s.signature
+        | _ -> assert false)
+    | Some file -> Source.parse_mli file
   in
   with_signature
     {

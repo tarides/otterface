@@ -15,7 +15,8 @@ say that, and the .cmi is refused.
   $ ocamlc -c hr.mli
   $ printf 'let x = Hr.N.v\n' > user.ml
   $ otterface -- ocamlc -c user.ml
-  otterface: error: type t is hidden by N.t, but type u re-exports it with its definition after it, which no source text can express
+  otterface: error: cannot print the interface of Hr (hr.cmi): type t is hidden by N.t, but type u re-exports it with its definition after it, which no source text can express
+  If otterface cannot reproduce the interface of Hr, write it by hand and give it with --interface Hr=FILE (see otterface --help).
   [1]
 
 Written by hand, with N.u abstract:
@@ -61,7 +62,7 @@ An interface the real one does not match is refused.
 
   $ printf 'module N : sig val v : int end\n' > wrong.mli
   $ otterface --interface Hr=wrong.mli -- ocamlc -c user.ml
-  otterface: error: the unit does not compile the same way against mocks of its unpruned dependencies (please report it):
+  otterface: error: --interface Hr=wrong.mli: this interface does not stand in for the real one:
   the real Hr does not match its mock: File "_none_", line 1:
   Error: In module N:
          Modules do not match:
@@ -76,7 +77,23 @@ An interface the real one does not match is refused.
          File "hr.mli", line 1, characters 0-14:
            Definition of type t/2
          File "hr.mli", line 2, characters 39-48: Actual declaration
-  
+  [1]
+
+An interface the real one matches but that changes how the unit's names
+resolve (x is a Dep.t, not an int) is refused too: the error names where
+the names that differ come from.
+
+  $ printf 'type t = int\nval x : t\n' > dep.mli && ocamlc -c dep.mli
+  $ printf 'type t = int\nval x : int\n' > dep-by-hand.mli
+  $ printf 'let y = Dep.x\n' > usedep.ml
+  $ otterface --interface Dep=dep-by-hand.mli -- ocamlc -c usedep.ml
+  otterface: error: the unit does not compile the same way against mocks of its unpruned dependencies:
+  names resolve differently:
+  - sig:val y : Dep.t
+  - v:Dep.x : Dep.t
+  + sig:val y : int
+  + v:Dep.x : int
+  The names that differ come from Dep (given with --interface). If otterface cannot reproduce a dependency's interface, write it by hand and give it with --interface UNIT=FILE (see otterface --help). Unless an interface given that way is the cause, this is a bug of otterface: please report it.
   [1]
 
 So is an interface for a unit the unit does not depend on, or one that is

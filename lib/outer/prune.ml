@@ -23,7 +23,33 @@ let relax ?(log = ignore) check initial ~made ~made_or =
     | _ when not all ->
         log ("taking every mock whole: the " ^ made_or ^ " ones fail");
         go relaxed true
-    | Mock_fails (_, why) | Unit_fails why ->
+    | Mock_fails (n, why) -> (
+        let why = String.trim why in
+        match Check.interface check n with
+        | Some file ->
+            raise
+              (Check.Error
+                 (Printf.sprintf
+                    "--interface %s=%s: this interface does not stand in for \
+                     the real one:\n\
+                     %s"
+                    n file why))
+        | None ->
+            raise
+              (Check.Error
+                 (Printf.sprintf
+                    "the mock of %s, printed from its .cmi, does not stand in \
+                     for the real interface:\n\
+                     %s\n\
+                     %s\n\
+                     This is a bug of otterface: please report it."
+                    n why (Check.by_hand n))))
+    | Unit_fails (why, involved) ->
+        let name n =
+          match Check.interface check n with
+          | Some _ -> n ^ " (given with --interface)"
+          | None -> n
+        in
         raise
           (Check.Error
              ((match Check.units check with
@@ -33,7 +59,17 @@ let relax ?(log = ignore) check initial ~made ~made_or =
                 | _ ->
                     "the library's units do not compile the same way against \
                      mocks of their")
-             ^ " unpruned dependencies (please report it):\n" ^ why))
+             ^ " unpruned dependencies:\n" ^ String.trim why ^ "\n"
+             ^ (match involved with
+               | [] -> ""
+               | ns ->
+                   "The names that differ come from "
+                   ^ String.concat ", " (List.map name ns)
+                   ^ ". ")
+             ^ "If otterface cannot reproduce a dependency's interface, write \
+                it by hand and give it with --interface UNIT=FILE (see \
+                otterface --help). Unless an interface given that way is the \
+                cause, this is a bug of otterface: please report it."))
   in
   go [] false
 

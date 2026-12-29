@@ -121,6 +121,8 @@ let of_mlo file =
             file (item_line item))
     items
 
+let parse_mli file = parse_interface ~file (read_file file)
+
 let of_mli file =
   let name = module_name file in
   if not (Unit_info.is_unit_name name) then

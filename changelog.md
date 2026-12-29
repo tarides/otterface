@@ -2,19 +2,32 @@
 
 Completed work, most recent first.
 
+## 2026-12-29: errors name the dependency and say how to get past it
+
+When the unpruned mocks failed, otterface printed its diagnosis followed by
+"please report it", and a `.cmi` it could not print gave `Printer`'s reason
+without naming the unit. Each error now names the dependency: a `.cmi` that
+cannot be printed (`cannot print the interface of Hr (hr.cmi): ...`), a mock
+that does not stand in for its real interface, or the units that the names
+resolving differently come from, marked when their interface was given with
+`--interface`; and it says how to write that interface by hand. A failure
+due to an interface given with `--interface` names that file and is no
+longer reported as a bug of otterface.
+
 ## 2026-12-29: `--interface UNIT=FILE`, a dependency's interface written by hand
 
 When otterface cannot print a dependency's interface (`Printer.Unprintable`,
 a name no source can spell) or its mock does not behave like the real one,
 nothing could be done. `--interface UNIT=FILE` now gives a `.mli` written
-by hand that stands in for the one printed from UNIT's `.cmi`: it is
-checked like any mock (the real interface must match it, the unit must
-resolve every name as before) and shrunk like one, and in the `.mlo` its
-signature starts with `[@@@otterface.supplied]`, which `--source-names` and
-a library's merge keep, as the merge keeps an `include` or an `open` of
-the file. A file that is not a `.mli`, two files for one unit, a unit no
-unit depends on, and `Stdlib` or `CamlinternalFormatBasics` without
-`--mock-stdlib` (not mocked then) are refused.
+by hand, under any file name (`dep-by-hand.mli`), that stands in for the
+one printed from UNIT's `.cmi`: it is checked like any mock (the real
+interface must match it, the unit must resolve every name as before) and
+shrunk like one, and in the `.mlo` its signature starts with
+`[@@@otterface.supplied]`, which `--source-names` and a library's merge
+keep, as the merge keeps an `include` or an `open` of the file. A file
+that is not a `.mli`, two files for one unit, a unit no unit depends on,
+and `Stdlib` or `CamlinternalFormatBasics` without `--mock-stdlib` (not
+mocked then) are refused.
 
 ## 2026-12-29: a mock whose real interface did not match it fails every check that keeps it
 
