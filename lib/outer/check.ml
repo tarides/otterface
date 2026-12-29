@@ -28,6 +28,9 @@ type t = {
       (** Whether each real interface matched its mock, and the compilation of
           the mock it was matched against ({!Mockdir.compilation}). *)
   mutable checks : int;
+  interfaces : (string * string) list;
+      (** Units whose interface is written by hand ([--interface]): unit, file.
+      *)
 }
 
 exception Error of string
@@ -123,7 +126,7 @@ let find_cmi name =
   | exception Not_found ->
       error "cannot find the interface of %s on the command's load path" name
 
-let setup units mode ~work =
+let setup units mode ~interfaces ~work =
   let exe = (List.hd units).cmd.exe in
   (* The standard library directory is never on the load path of a check, or
      a mock removed from the mock directory would be replaced by the real
@@ -209,9 +212,10 @@ let setup units mode ~work =
     memo = Hashtbl.create 256;
     matched = Hashtbl.create 64;
     checks = 0;
+    interfaces;
   }
 
-let create (cmd : Command.t) mode ~work =
+let create ?(interfaces = []) (cmd : Command.t) mode ~work =
   let out = Filename.concat work "reference" in
   clean out;
   let load =
@@ -228,7 +232,7 @@ let create (cmd : Command.t) mode ~work =
       | _, output ->
           error "the unit does not compile as given:\n%s" (String.trim output))
     commands;
-  setup [ { cmd; reference = walk cmt cmti } ] mode ~work
+  setup [ { cmd; reference = walk cmt cmti } ] mode ~interfaces ~work
 
 let library checks ~work =
   match checks with
@@ -261,16 +265,20 @@ let library checks ~work =
       let units =
         List.map (fun n -> List.find (fun u -> u.cmd.name = n) units) order
       in
-      setup units first.mode ~work
+      setup units first.mode ~interfaces:first.interfaces ~work
 
 let units t = List.map (fun u -> u.cmd.name) t.units
 let used t = List.concat_map (fun u -> u.reference.used) t.units
 let checks t = t.checks
 let real_load_path t = init_load_path t.units
+let interface t name = List.assoc_opt name t.interfaces
+
+(* A unit's mock, from its interface written by hand if there is one. *)
+let load t name = Mock.load ?interface:(interface t name) (find_cmi name)
 
 let whole t (m : Mock.t) =
   real_load_path t;
-  Mock.load m.cmi
+  Mock.load ?interface:m.supplied m.cmi
 
 let merge t mocks =
   real_load_path t;
@@ -329,7 +337,7 @@ let rec close t ~outline mocks =
       (mocks
       @ List.map
           (fun n ->
-            let m = Mock.load (find_cmi n) in
+            let m = load t n in
             if outline n then Mock.outline m else m)
           missing)
 
@@ -345,7 +353,7 @@ let mocks t ~seed ~outline =
     | [ u ] -> u.reference
     | _ -> invalid_arg "Check.mocks: a library"
   in
-  let load n = Mock.load (find_cmi n) in
+  let load n = load t n in
   let available n =
     match Load_path.find_normalized (Source.file_name n ^ ".cmi") with
     | _ -> true

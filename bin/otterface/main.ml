@@ -27,9 +27,44 @@ let commands args =
     cmds;
   cmds
 
-let run verbose mock_stdlib source_names output args =
+(* [--interface UNIT=FILE]: a unit name, a [.mli], each unit once. *)
+let interfaces_of given =
+  List.iteri
+    (fun i (unit, file) ->
+      let error fmt =
+        Printf.ksprintf
+          (fun s ->
+            raise
+              (Command.Error
+                 (Printf.sprintf "--interface %s=%s: %s" unit file s)))
+          fmt
+      in
+      if not (Unit_info.is_unit_name unit) then
+        error "%S is not a compilation unit name" unit;
+      if Filename.extension file <> ".mli" then
+        error "the interface must be a .mli file";
+      if
+        List.exists
+          (fun (u, _) -> u = unit)
+          (List.filteri (fun j _ -> j < i) given)
+      then error "two interfaces for %s" unit)
+    given;
+  given
+
+let run verbose mock_stdlib source_names interfaces output args =
   let log msg = if verbose then prerr_endline ("otterface: " ^ msg) in
   let cmds = commands args in
+  let interfaces = interfaces_of interfaces in
+  let mode = if mock_stdlib then Check.Full else Check.Default in
+  List.iter
+    (fun (unit, file) ->
+      if List.mem unit (Check.real_units mode) then
+        raise
+          (Command.Error
+             (Printf.sprintf
+                "--interface %s=%s: %s is not mocked without --mock-stdlib" unit
+                file unit)))
+    interfaces;
   Ocamlc.check_version ~tool:"otterface"
     {
       Ocamlc.exe = (List.hd cmds).exe;
@@ -49,31 +84,55 @@ let run verbose mock_stdlib source_names output args =
       else prerr_endline ("otterface: work directory kept: " ^ work))
     (fun () ->
       let t0 = Unix.gettimeofday () in
-      let mode = if mock_stdlib then Check.Full else Check.Default in
-      (* One unit: its check and its pruned mocks. *)
-      let infer ~log ~work cmd =
-        let check = Check.create cmd mode ~work in
-        let mocks = Prune.start ~log check in
-        (check, Prune.run ~log check mocks)
+      (* One unit: its check and the mocks pruning starts from. *)
+      let start ~log ~work cmd =
+        let check = Check.create ~interfaces cmd mode ~work in
+        (check, Prune.start ~log check)
+      in
+      (* Before any pruning: an interface written by hand for a unit that no
+         starting mock is of is a mistake (a misspelt name, a stale option). *)
+      let used started =
+        List.iter
+          (fun (unit, file) ->
+            if not (List.exists (fun (m : Mock.t) -> m.name = unit) started)
+            then
+              raise
+                (Command.Error
+                   (Printf.sprintf "--interface %s=%s: %s does not depend on %s"
+                      unit file
+                      (match cmds with
+                      | [ _ ] -> "the unit"
+                      | _ -> "no unit of the library")
+                      unit)))
+          interfaces
       in
       (* The check of the outerface, its mocks, and the checks run before it
          (of each unit of a library). *)
       let check, mocks, before =
         match cmds with
         | [ cmd ] ->
-            let check, mocks = infer ~log ~work cmd in
-            (check, mocks, 0)
+            let check, mocks = start ~log ~work cmd in
+            used mocks;
+            (check, Prune.run ~log check mocks, 0)
         | _ ->
             (* A library: each unit alone, then the merge of their mocks,
                pruned again by checks of the whole library. *)
-            let units =
+            let started =
               List.mapi
                 (fun i (cmd : Command.t) ->
                   let log msg = log (cmd.name ^ ": " ^ msg) in
-                  infer ~log
-                    ~work:(Filename.concat work ("unit-" ^ string_of_int i))
-                    cmd)
+                  ( log,
+                    start ~log
+                      ~work:(Filename.concat work ("unit-" ^ string_of_int i))
+                      cmd ))
                 cmds
+            in
+            used (List.concat_map (fun (_, (_, mocks)) -> mocks) started);
+            let units =
+              List.map
+                (fun (log, (check, mocks)) ->
+                  (check, Prune.run ~log check mocks))
+                started
             in
             let check =
               Check.library (List.map fst units)
@@ -104,12 +163,12 @@ let run verbose mock_stdlib source_names output args =
       | None -> print_string text
       | Some file -> Mockdir.write file text)
 
-let main verbose mock_stdlib source_names output command =
+let main verbose mock_stdlib source_names interfaces output command =
   let fail msg =
     prerr_endline ("otterface: error: " ^ msg);
     1
   in
-  match run verbose mock_stdlib source_names output command with
+  match run verbose mock_stdlib source_names interfaces output command with
   | () -> 0
   | exception Sys.Break ->
       prerr_endline "otterface: interrupted";
@@ -158,6 +217,20 @@ let cmd =
              $(b,Stdlib). Every path keeps its meaning. For reading: the mocks \
              that mockerface makes of such an outerface do not stand in for \
              the real interfaces.")
+  in
+  let interfaces =
+    Arg.(
+      value
+      & opt_all (pair ~sep:'=' string file) []
+      & info [ "interface" ] ~docv:"UNIT=FILE"
+          ~doc:
+            "Use $(i,FILE), a $(b,.mli) written by hand, as the interface of \
+             the dependency $(i,UNIT) instead of the one printed from its \
+             $(b,.cmi), for an interface otterface cannot print or reproduce. \
+             It is checked like any mock (the real interface must match it, \
+             and the unit must resolve every name as before) and shrunk like \
+             one; in the outerface, its signature starts with \
+             $(b,[@@@otterface.supplied]). Repeatable.")
   in
   let output =
     Arg.(
@@ -209,6 +282,8 @@ let cmd =
              info cli_error ~doc:"on a command-line error.";
              info internal_error ~doc:"on an unexpected internal error (a bug).";
            ])
-    Term.(const main $ verbose $ mock_stdlib $ source_names $ output $ command)
+    Term.(
+      const main $ verbose $ mock_stdlib $ source_names $ interfaces $ output
+      $ command)
 
 let () = exit (Cmd.eval' cmd)

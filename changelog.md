@@ -2,6 +2,20 @@
 
 Completed work, most recent first.
 
+## 2026-12-29: `--interface UNIT=FILE`, a dependency's interface written by hand
+
+When otterface cannot print a dependency's interface (`Printer.Unprintable`,
+a name no source can spell) or its mock does not behave like the real one,
+nothing could be done. `--interface UNIT=FILE` now gives a `.mli` written
+by hand that stands in for the one printed from UNIT's `.cmi`: it is
+checked like any mock (the real interface must match it, the unit must
+resolve every name as before) and shrunk like one, and in the `.mlo` its
+signature starts with `[@@@otterface.supplied]`, which `--source-names` and
+a library's merge keep, as the merge keeps an `include` or an `open` of
+the file. A file that is not a `.mli`, two files for one unit, a unit no
+unit depends on, and `Stdlib` or `CamlinternalFormatBasics` without
+`--mock-stdlib` (not mocked then) are refused.
+
 ## 2026-12-29: a mock whose real interface did not match it fails every check that keeps it
 
 A check matched each real interface only against the mocks it had just

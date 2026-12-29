@@ -4,6 +4,9 @@
 type t = private {
   name : string;  (** The compilation unit, e.g. [Stdlib__List]. *)
   cmi : string;  (** The real [.cmi]. *)
+  supplied : string option;
+      (** The interface written by hand that stands in for the one printed from
+          [cmi] ([--interface]). *)
   real : Types.signature;
   signature : Parsetree.signature;
   text : string Lazy.t;  (** The [.mli] text of [signature], printed once. *)
@@ -15,8 +18,10 @@ val with_signature : t -> Parsetree.signature -> t
 val text : t -> string
 (** The [.mli] text of the mock. *)
 
-val load : string -> t
-(** [load cmi] reads a real [.cmi]; the load path must be initialised. Raises as
+val load : ?interface:string -> string -> t
+(** [load cmi] reads a real [.cmi]; the load path must be initialised. With
+    [~interface:file], a [.mli] written by hand, the signature is [file]'s
+    instead of the one printed from [cmi]. Raises as
     {!Otterface_sig.Source.load}. *)
 
 val source : t -> Otterface_sig.Source.t
@@ -85,10 +90,11 @@ val set :
 
 val merge : t -> t -> t
 (** [merge a b], two mocks of the same unit: what either demands. An item of
-    either is kept, in the order of the real interface; a type declaration in
-    both keeps the definition and the manifest that either has (when both are
+    either is kept, in the order of the real interface (an [include] or an
+    [open] of an interface written by hand too); a type declaration in both
+    keeps the definition and the manifest that either has (when both are
     abstract, the variance and injectivity annotations that either has); a
     module type, the definition if either has it; a value, the aliases (see
     {!sharing_aliases}) that either keeps; a submodule or functor result in both
-    is merged the same way. Reads the real [.cmi] again: the load path must be
-    initialised. *)
+    is merged the same way. Reads the real [.cmi] (or the interface supplied for
+    it) again: the load path must be initialised. *)

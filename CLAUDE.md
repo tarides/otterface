@@ -275,13 +275,16 @@ Pipeline (`bin/otterface/main.ml`):
    is the reference: a fingerprint of every resolved path (with its type),
    every constructor and field used, and the inferred signatures.
 3. `Prune.start`: one `Mock.t` per imported interface (printed from the real
-   `.cmi`, real `Types.signature` kept for variance and the contract),
+   `.cmi`, or parsed from the `.mli` that `--interface UNIT=FILE` gives for
+   it, `Mock.t.supplied`, which `Check.whole` and `Mock.merge` reload; real
+   `Types.signature` kept for variance and the contract),
    seeded (values/exceptions the unit names, types reachable from what is
    kept), plus the units these mention, outlined (types abstract). A mock
    that then fails is taken whole, one at a time.
 4. `Prune.run`: HDD* over the signature tree with `Ddmin`, each candidate
    judged by `Check.check`.
-5. `Check.contract`, then `Mlo.print` with `[@otterface.unused]` markers;
+5. `Check.contract`, then `Mlo.print` with `[@otterface.unused]` markers
+   (and `[@@@otterface.supplied]` first in a supplied unit's signature);
    with `--source-names`, `Names.sources` then prints a unit in place of
    the alias that names it and a Stdlib unit under its name in `Stdlib`
    (`Check.stdlib_aliases`), rewriting paths with their scope: a captured

@@ -4,15 +4,24 @@ type mode =
   | Default  (** [Stdlib] and [CamlinternalFormatBasics] stay real. *)
   | Full  (** They are mocked too; the unit is checked with [-nostdlib]. *)
 
+val real_units : mode -> string list
+(** The units that stay real in [mode], never mocked. *)
+
 type t
 
 exception Error of string
 
-val create : Command.t -> mode -> work:string -> t
+val create :
+  ?interfaces:(string * string) list -> Command.t -> mode -> work:string -> t
 (** Compiles the unit as given (its [.mli] first, if any) into [work], with
     [-bin-annot], as far as translation ([-stop-after lambda]), and walks its
     [.cmt] and [.cmti]: the reference. Raises [Error] with the compiler's output
-    if it fails. *)
+    if it fails. [interfaces] maps units to interfaces written by hand, which
+    stand in for the ones printed from their [.cmi] (see {!Mock.load}); a
+    library takes those of its first check. *)
+
+val interface : t -> string -> string option
+(** [interface t unit]: the interface written by hand for [unit], if any. *)
 
 val library : t list -> work:string -> t
 (** [library checks ~work]: the check of a library made of the units of [checks]
@@ -36,7 +45,7 @@ val stdlib_aliases : t -> (string * string) list
 val whole : t -> Mock.t -> Mock.t
 (** [whole t m]: [m] unpruned, from the real [.cmi] it was printed from (not the
     first of that name on the commands' load path, which another command may not
-    see). *)
+    see), or from the interface supplied for it. *)
 
 val merge : t -> Mock.t list -> Mock.t list
 (** [merge t mocks]: one mock per unit of [mocks], merged ({!Mock.merge}),

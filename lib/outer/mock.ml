@@ -4,6 +4,7 @@ module Source = Otterface_sig.Source
 type t = {
   name : string;
   cmi : string;
+  supplied : string option;
   real : Types.signature;
   signature : Parsetree.signature;
   text : string Lazy.t;
@@ -17,16 +18,29 @@ let with_signature m signature =
 
 let text m = Lazy.force m.text
 
-let load cmi =
-  let real = (Cmi_format.read_cmi cmi).cmi_sign in
+let load ?interface cmi =
+  let { Cmi_format.cmi_name; cmi_sign = real; _ } = Cmi_format.read_cmi cmi in
   (* Checks stop after translation and never link: a C external stays one,
      as [include] and [module type of] copy it into the unit's signature. *)
-  match Source.load ~keep_externals:true ~sharing:true cmi with
-  | [ s ] ->
-      with_signature
-        { name = s.name; cmi; real; signature = []; text = lazy "" }
-        s.signature
-  | _ -> assert false
+  let signature =
+    match
+      match interface with
+      | None -> Source.load ~keep_externals:true ~sharing:true cmi
+      | Some file -> Source.load ~keep_externals:true file
+    with
+    | [ s ] -> s.signature
+    | _ -> assert false
+  in
+  with_signature
+    {
+      name = cmi_name;
+      cmi;
+      supplied = interface;
+      real;
+      signature = [];
+      text = lazy "";
+    }
+    signature
 
 (* The real declaration of type [name] in submodules [path] of [sg]. *)
 let rec real_decl sg path name =
@@ -429,7 +443,11 @@ let rec merge_signature skeleton a b =
           | mds -> Some { item with psig_desc = Psig_recmodule mds })
       | _ -> (
           match keys item with
-          | [] -> None
+          | [] ->
+              (* An [include], an [open], an extension or a [module _], in an
+                 interface written by hand: pruning keeps or drops it whole,
+                 so either mock holds it as the skeleton does. *)
+              if List.mem item a || List.mem item b then Some item else None
           | k :: _ -> (
               match find k with
               | None, None -> None
@@ -465,5 +483,5 @@ and merge_item skeleton a b =
 
 let merge a b =
   if a.name <> b.name then invalid_arg "Mock.merge: two different units";
-  let skeleton = (load a.cmi).signature in
+  let skeleton = (load ?interface:a.supplied a.cmi).signature in
   with_signature a (merge_signature skeleton a.signature b.signature)

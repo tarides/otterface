@@ -2,6 +2,9 @@ open Parsetree
 
 let unused = Ast_helper.Attr.mk (Location.mknoloc "otterface.unused") (PStr [])
 
+let supplied =
+  Ast_helper.Attr.mk (Location.mknoloc "otterface.supplied") (PStr [])
+
 (* [used] names a type by its path in the unit ([Bar.Sub.t]). A path that
    does not name a mock's type in so many words (through a functor
    application, or a module of the unit) is matched by the type's last name
@@ -72,7 +75,13 @@ let print ?source_names ~used mocks =
   let units = List.map (fun (m : Mock.t) -> m.name) mocks in
   let marked =
     List.map
-      (fun (m : Mock.t) -> (m.name, mark ~used ~units m.name m.signature))
+      (fun (m : Mock.t) ->
+        let sg = mark ~used ~units m.name m.signature in
+        (* A floating attribute, which [Names.sources] moves with the
+           signature wherever it prints the unit. *)
+        ( m.name,
+          if m.supplied = None then sg
+          else Ast_helper.Sig.attribute supplied :: sg ))
       mocks
   in
   let modules =

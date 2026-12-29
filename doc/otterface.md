@@ -5,7 +5,7 @@ library: a cut-down signature of everything it uses from other modules,
 written to a `.mlo` file.
 
 ```sh
-otterface [-o FILE] [-v] [--mock-stdlib] [--source-names] -- COMPILE-COMMAND... [-- COMPILE-COMMAND...]...
+otterface [-o FILE] [-v] [--mock-stdlib] [--source-names] [--interface UNIT=FILE]... -- COMPILE-COMMAND... [-- COMPILE-COMMAND...]...
 ```
 
 Give it the command that compiles the unit, after `--`, as dune runs it
@@ -91,6 +91,27 @@ The trace holds only the processes the build ran: a unit that was up to
 date, or restored from dune's cache, has no command there. Hence a build
 from clean, with the cache disabled.
 
+## A dependency's interface written by hand
+
+Otterface prints each dependency's interface from its `.cmi`. A few cannot
+be printed (otterface says which item, and why), or their mock does not
+behave like the real interface; the error then names the dependency.
+Write that interface yourself, as a `.mli`, and give it with
+`--interface UNIT=FILE`:
+
+```sh
+otterface -o foo.mlo --interface Dep=dep-by-hand.mli -- ocamlc -c -I lib foo.ml
+```
+
+`UNIT` is the dependency's compilation unit name (`Dep`, `Mylib__Helper`).
+The file stands in for the printed interface: it is checked like any mock
+(the real interface must match it, and the unit must compile against it
+with every name resolving as before), then shrunk like one. In the `.mlo`,
+that dependency's signature starts with `[@@@otterface.supplied]`. A file
+the real interface does not match is refused, and so is a `UNIT` the unit
+does not depend on, or `Stdlib` and `CamlinternalFormatBasics` without
+`--mock-stdlib` (they are not mocked then).
+
 ## The `.mlo`
 
 It holds one `module X : sig ... end` per compilation unit the unit depends
@@ -169,6 +190,8 @@ it, and no single operation applies without breaking either.
   them too; check the result with `ocamlc -nostdlib -nocwd -I mocks`.
 - `--source-names` names modules as sources do, for reading (see
   [the `.mlo`](#the-mlo)).
+- `--interface UNIT=FILE` uses an interface written by hand for a
+  dependency (see [above](#a-dependencys-interface-written-by-hand)).
 - The command runs from the current directory, which stays on its load
   path unless it has `-nocwd`. It must not run a preprocessor (`-pp`,
   `-ppx`): give the command that compiles dune's preprocessed `foo.pp.ml`
