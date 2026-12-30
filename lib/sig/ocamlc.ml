@@ -10,37 +10,67 @@ exception Error of string
 
 let error fmt = Printf.ksprintf (fun s -> raise (Error s)) fmt
 
+(* Started directly, not through a shell: otterface compiles thousands of
+   times per unit, and a shell would start one more process each time. *)
+let start exe args ~stdout ~stderr =
+  match
+    Unix.create_process exe
+      (Array.of_list (exe :: args))
+      Unix.stdin stdout stderr
+  with
+  | pid -> pid
+  | exception Unix.Unix_error (e, _, _) ->
+      error "cannot run %s: %s" exe (Unix.error_message e)
+
+(* The exit status, or 255 when a signal ended the process, as
+   [Sys.command] answers. *)
+let rec wait pid =
+  match Unix.waitpid [] pid with
+  | _, Unix.WEXITED n -> n
+  | _, (Unix.WSIGNALED _ | Unix.WSTOPPED _) -> 255
+  | exception Unix.Unix_error (Unix.EINTR, _, _) -> wait pid
+
+let run ?(quiet = false) exe args =
+  if quiet then
+    let null = Unix.openfile Filename.null [ Unix.O_WRONLY; O_CLOEXEC ] 0 in
+    Fun.protect
+      ~finally:(fun () -> Unix.close null)
+      (fun () -> wait (start exe args ~stdout:null ~stderr:null))
+  else begin
+    (* What this process printed comes before what the compiler prints. *)
+    flush stdout;
+    flush stderr;
+    wait (start exe args ~stdout:Unix.stdout ~stderr:Unix.stderr)
+  end
+
+let capture exe args =
+  let r, w = Unix.pipe ~cloexec:true () in
+  let ic = Unix.in_channel_of_descr r in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () ->
+      let pid =
+        (* Closed before reading: the output ends when the child closes its
+           copy of the pipe. *)
+        Fun.protect
+          ~finally:(fun () -> Unix.close w)
+          (fun () -> start exe args ~stdout:w ~stderr:w)
+      in
+      let output = In_channel.input_all ic in
+      (wait pid, output))
+
 let check_version ~tool t =
-  let command = Filename.quote_command t.exe [ "-version" ] in
-  let ic = Unix.open_process_in command in
-  let version = In_channel.input_line ic in
-  match (Unix.close_process_in ic, version) with
-  | Unix.WEXITED 0, Some v when String.trim v = Sys.ocaml_version -> ()
-  | Unix.WEXITED 0, Some v ->
-      error "%s -version printed %S, but %s was built with OCaml %s" t.exe
-        (String.trim v) tool Sys.ocaml_version
+  match capture t.exe [ "-version" ] with
+  | 0, output -> (
+      match String.trim (List.hd (String.split_on_char '\n' output)) with
+      | v when v = Sys.ocaml_version -> ()
+      | "" -> error "%s -version printed nothing" t.exe
+      | v ->
+          error "%s -version printed %S, but %s was built with OCaml %s" t.exe v
+            tool Sys.ocaml_version)
   | _ -> error "cannot run %s -version" t.exe
 
 let nopervasives name = name = "Stdlib" || name = "CamlinternalFormatBasics"
-
-let run ?(quiet = false) exe args =
-  let command =
-    if quiet then
-      Filename.quote_command exe args ~stdout:Filename.null
-        ~stderr:Filename.null
-    else Filename.quote_command exe args
-  in
-  Sys.command command
-
-let capture exe args =
-  let out = Filename.temp_file "ocamlc" ".out" in
-  Fun.protect
-    ~finally:(fun () -> Sys.remove out)
-    (fun () ->
-      let status =
-        Sys.command (Filename.quote_command exe args ~stdout:out ~stderr:out)
-      in
-      (status, In_channel.with_open_bin out In_channel.input_all))
 
 let compile ?(quiet = false) t ~dir ~name file =
   let args =

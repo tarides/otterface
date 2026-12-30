@@ -2,6 +2,19 @@
 
 Completed work, most recent first.
 
+## 2026-12-30: the compiler starts without a shell (#22)
+
+Both tools started every compilation with `Sys.command`, that is through
+`/bin/sh` (`cmd.exe` on Windows), and read the compiler's output from a
+temporary file created and removed each time. otterface compiles thousands
+of times per unit, 5770 times on `lib/sig/deps.ml`, so the shell's start
+cost about 1 ms each time. `Ocamlc` now starts the compiler with
+`Unix.create_process` and reads its output from a pipe, and
+`Ocamlc.check_version` does the same; a compiler that cannot be started
+still gives an error that names it. otterface on `deps.ml` took 52.8 s
+instead of 59.0 s (medians of three runs), with the same `.mlo`. Tests now
+pass paths holding a space to the compiler, through both tools.
+
 ## 2026-12-29: the self-tests' durations as measured
 
 The documented durations of the self-tests were stale. `@selftest` took
