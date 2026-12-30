@@ -8,8 +8,8 @@
 ;
 ; otterface.sh, not in runtest: @selftest runs otterface on a library of
 ; three units of lib/sig and on a small library over compiler-libs (about
-; five minutes); @selftest-full on every unit of lib/ and bin/ and on each
-; library of lib/ (about 80 minutes). CI runs both without blocking a merge
+; four minutes); @selftest-full on every unit of lib/ and bin/ and on each
+; library of lib/ (about an hour). CI runs both without blocking a merge
 ; (.github/workflows/selftest.yml).
 ;   opam exec -- dune build @selftest
 ;   opam exec -- dune build @selftest-full

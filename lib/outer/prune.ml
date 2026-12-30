@@ -234,6 +234,12 @@ let key mocks =
   String.concat "\000"
     (List.map (fun (m : Mock.t) -> m.name ^ "\001" ^ Mock.text m) mocks)
 
+(* One pass. Whole modules first, then each module left, after the modules
+   that use it, so that an item only a user named is already free when its
+   own module comes. In a module: its items; the module itself, at once, if
+   none is left; its features, and its items again whenever the features
+   changed, since a definition made abstract frees the items only it named;
+   then its submodules. *)
 let pass ~log check mocks =
   let names =
     Ddmin.run
@@ -244,36 +250,51 @@ let pass ~log check mocks =
   in
   let mocks = List.filter (fun (m : Mock.t) -> List.mem m.name names) mocks in
   let rec node mocks name path =
-    let mock = find mocks name in
-    let sg = Mock.get path mock.signature in
-    if path = [] then
-      log
-        (Printf.sprintf "%s: %d item%s (%d checks so far)" name
-           (List.length (elements sg))
-           (if List.length (elements sg) = 1 then "" else "s")
-           (Check.checks check));
-    let kept =
-      Ddmin.run
-        ~test:(fun kept ->
-          Check.check check (replace mocks mock path (rebuild sg kept)))
-        (elements sg)
+    (if path = [] then
+       let n = List.length (elements (find mocks name).signature) in
+       log
+         (Printf.sprintf "%s: %d item%s (%d checks so far)" name n
+            (if n = 1 then "" else "s")
+            (Check.checks check)));
+    let rec shrink mocks =
+      let mock = find mocks name in
+      let sg = Mock.get path mock.signature in
+      let kept =
+        Ddmin.run
+          ~test:(fun kept ->
+            Check.check check (replace mocks mock path (rebuild sg kept)))
+          (elements sg)
+      in
+      let mocks = replace mocks mock path (rebuild sg kept) in
+      let mock = find mocks name in
+      let sg = Mock.get path mock.signature in
+      let without = List.filter (fun (m : Mock.t) -> m.name <> name) mocks in
+      if path = [] && kept = [] && Check.check check without then None
+      else
+        let all = features sg in
+        let kept =
+          Ddmin.run
+            ~test:(fun kept ->
+              Check.check check
+                (replace mocks mock path (apply mock path sg kept)))
+            all
+        in
+        let mocks = replace mocks mock path (apply mock path sg kept) in
+        if List.length kept < List.length all then shrink mocks else Some mocks
     in
-    let mocks = replace mocks mock path (rebuild sg kept) in
-    let mock = find mocks name in
-    let sg = Mock.get path mock.signature in
-    let kept =
-      Ddmin.run
-        ~test:(fun kept ->
-          Check.check check (replace mocks mock path (apply mock path sg kept)))
-        (features sg)
-    in
-    let mocks = replace mocks mock path (apply mock path sg kept) in
-    let sg = Mock.get path (find mocks name).signature in
-    List.fold_left
-      (fun mocks sub -> node mocks name (path @ [ sub ]))
-      mocks (Mock.submodule_names sg)
+    match shrink mocks with
+    | None -> List.filter (fun (m : Mock.t) -> m.name <> name) mocks
+    | Some mocks ->
+        let sg = Mock.get path (find mocks name).signature in
+        List.fold_left
+          (fun mocks sub -> node mocks name (path @ [ sub ]))
+          mocks (Mock.submodule_names sg)
   in
-  List.fold_left (fun mocks name -> node mocks name []) mocks names
+  (* [Check.order] puts each module after the modules it uses. *)
+  List.fold_left
+    (fun mocks name -> node mocks name [])
+    mocks
+    (List.rev_map (fun (m : Mock.t) -> m.name) (Check.order check mocks))
 
 let rec run ?(log = ignore) check mocks =
   let mocks' = pass ~log check mocks in

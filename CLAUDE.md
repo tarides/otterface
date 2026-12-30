@@ -56,8 +56,8 @@ opam exec -- dune build
 opam exec -- dune runtest                              # all cram tests
 opam exec -- dune runtest test/mockerface/stubs.t     # one cram test
 opam exec -- dune promote                              # accept new cram output
-opam exec -- dune build @selftest                      # ~5 min, not in runtest
-opam exec -- dune build @selftest-full                 # ~80 min: every unit, library
+opam exec -- dune build @selftest                      # ~4 min, not in runtest
+opam exec -- dune build @selftest-full                 # ~60 min: every unit, library
 opam exec -- dune exec -- mockerface --help
 opam exec -- dune exec -- otterface --help
 ```
@@ -282,7 +282,12 @@ Pipeline (`bin/otterface/main.ml`):
    kept), plus the units these mention, outlined (types abstract). A mock
    that then fails is taken whole, one at a time.
 4. `Prune.run`: HDD* over the signature tree with `Ddmin`, each candidate
-   judged by `Check.check`.
+   judged by `Check.check`. A pass removes whole mocks, then shrinks each
+   mock after the mocks that use it (`Check.order` reversed): its items, the
+   mock itself if none is left, its features, its items again whenever the
+   features changed (a definition made abstract frees what only it named),
+   its submodules; so the first pass usually reaches the fixpoint (on every
+   unit of `@selftest`) and the second only confirms it.
 5. `Check.contract`, then `Mlo.print` with `[@otterface.unused]` markers
    (and `[@@@otterface.supplied]` first in a supplied unit's signature);
    with `--source-names`, `Names.sources` then prints a unit in place of

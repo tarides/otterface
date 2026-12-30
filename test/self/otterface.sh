@@ -26,8 +26,8 @@
 #               and copies of the sources of lib/ and bin/
 #   CMDLINER    the installed cmdliner.cma, whose directory holds its
 #               interface
-#   quick|full  steps 6 (three units) and 7, about five minutes; or steps
-#               5, 6 (everything) and 7, about 80 minutes
+#   quick|full  steps 6 (three units) and 7, about four minutes; or steps
+#               5, 6 (everything) and 7, about an hour
 # Run it with: opam exec -- dune build @selftest (quick) or @selftest-full
 set -eu
 export OTTERFACE_VERIFY_UNBOUND=1
