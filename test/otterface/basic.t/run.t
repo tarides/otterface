@@ -45,9 +45,9 @@ The outerface is sound: the unit compiles against its mocks alone.
 
 -v reports progress on standard error.
 
-  $ otterface -v -- ocamlc -c -I . foo.ml 2>&1 >/dev/null | grep -v -e ' items ' -e ' item ' | tr -d '\r' | sed 's/[0-9.]* s$/N s/; s/^otterface: [0-9]* checks/otterface: N checks/'
+  $ otterface -v -- ocamlc -c -I . foo.ml 2>&1 >/dev/null | grep -v -e ' items ' -e ' item ' | tr -d '\r' | sed 's/[0-9.]* s$/N s/; s/^otterface: [0-9]* checks ([0-9]*/otterface: N checks (N/'
   otterface: starting from 8 mocks (seeded, outlined)
-  otterface: N checks in N s
+  otterface: N checks (N rejected before compiling) in N s
 
 A constructor is marked by its own type: Bar.t and Baz.t share their
 constructor names, the unit builds Bar.A and Baz.B.

@@ -300,9 +300,13 @@ order into `work/check` against the mocks; `Prune.start_merged` and
 `used` of every unit.
 
 A check (`Check.check`, memoized on a digest of the mock texts):
-`Mockdir.compile` recompiles the changed mocks and their dependents (old and
-new); each mock must be matched by its real interface (`Includemod`), the
-verdict kept for as long as the mock's compilation
+`Unbound.find` first looks for a name the candidate leaves unbound, used by a
+mock (a type, class type or module type, or a module on its path) or
+resolved by the unit (`Walk.t.resolved`), that no binding the compiler could
+use declares, and such a candidate fails without compiling: most candidates
+do. Otherwise `Mockdir.compile` recompiles the changed mocks and their
+dependents (old and new); each mock must be matched by its real interface
+(`Includemod`), the verdict kept for as long as the mock's compilation
 (`Mockdir.compilation`) is the same, failures included: a mock is not
 recompiled when the next check leaves it as it was, nor when a call that
 failed compiled it before failing; the unit (each unit of a library, in
@@ -312,11 +316,23 @@ compared.
 `test/ddmin` checks `Ddmin` (1-minimality, order, removing everything
 first); `test/mockdir` checks that after a mock fails to compile, the mocks
 it made stale are recompiled by the next call, and that
-`Mockdir.compilation` changes exactly when a mock is compiled again; `test/merge` checks
-`Mock.merge`. All run in `runtest`.
+`Mockdir.compilation` changes exactly when a mock is compiled again;
+`test/merge` checks `Mock.merge`; `test/unbound` checks `Unbound`'s
+verdicts against the compiler's, one candidate per rule of scope. All run
+in `runtest`.
 
 Rules, each from a real failure:
 
+- `Unbound` rejects only what the compiler would: every item of an
+  enclosing signature counts, before or after the name; every reading of a
+  module name is tried (a local module, a unit, a component of Stdlib); and
+  what it does not model (`include`, `open`, functors, `module type of`,
+  abstract module types, units whose interface is not at hand) may bind the
+  name. The target of a module alias is not a use: `-no-alias-deps`
+  compiles `module X = Missing`. A false rejection keeps an item that could
+  go, and breaks 1-minimality: `OTTERFACE_VERIFY_UNBOUND=1` compiles every
+  rejected candidate anyway and stops otterface if one passes; the
+  self-tests and `test/otterface/compiler-libs.t` set it;
 - the check runs with `-nostdlib` plus a directory holding only the real
   `stdlib.cmi` and `camlinternalFormatBasics.cmi` (their mocks with
   `--mock-stdlib`): with the standard library directory on the load path, a
@@ -397,10 +413,11 @@ Rules, each from a real failure:
   the `.mlo` keeps only those the unit observes; `Mock.merge` keeps the
   aliases either mock keeps.
 
-`OTTERFACE_DEBUG=1` prints every check's mocks and why it failed, and keeps
-the scratch directory. A mock's `.cmi` holds no locations, so an error about
-a declaration of a mock (an `Includemod` report's "Actual declaration") does
-not say where it is: find it in the printed mock.
+`OTTERFACE_DEBUG=1` prints every check's mocks and why it failed (a
+candidate rejected on an unbound name: `check rejected:` and the name), and
+keeps the scratch directory. A mock's `.cmi` holds no locations, so an
+error about a declaration of a mock (an `Includemod` report's "Actual
+declaration") does not say where it is: find it in the printed mock.
 
 ## Gotchas
 

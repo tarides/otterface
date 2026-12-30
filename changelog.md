@@ -2,6 +2,29 @@
 
 Completed work, most recent first.
 
+## 2026-12-30: candidates that leave a name unbound are rejected before compiling (#21)
+
+Most of otterface's checks started the compiler on a candidate that could
+not compile: on `lib/sig/deps.ml`, 2201 of 2324 checks failed, 2191 of them
+on a name the candidate no longer declared, such as a type of a mock that
+another mock or the unit still named. A check now first looks for such a
+name (new module `Unbound`), among the names the mocks use and those the
+unit resolves into other units (`Walk.t.resolved`, new), and rejects the
+candidate without starting the compiler. It rejects only what the compiler
+would: every reading of a name is tried, and whatever it does not model
+(an `include`, a functor, an abstract module type...) may bind it.
+`OTTERFACE_VERIFY_UNBOUND=1` compiles the rejected candidates anyway and
+stops otterface if one passes; the self-tests and `compiler-libs.t` set
+it, and `test/unbound` checks each rule against the compiler. On
+`deps.ml`, 2191 of the 2324 checks are rejected (every check that failed on
+an unbound name), the compiler runs 634 times instead of 5770, and
+otterface takes 9.9 s instead of 52.8 s, with the same `.mlo`. The search
+itself takes 0.6 s of it. Following the unit's own module aliases
+(`module SSet = Misc.Stdlib.String.Set`) matters: without it, 105 of the
+unit's failures were not found. The units of `@selftest` take 53 s instead
+of 278 s, with the same `.mlo` (without `OTTERFACE_VERIFY_UNBOUND`, which
+`@selftest` sets). `-v` reports how many checks were rejected.
+
 ## 2026-12-30: the compiler starts without a shell (#22)
 
 Both tools started every compilation with `Sys.command`, that is through

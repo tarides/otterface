@@ -1,5 +1,14 @@
 open Typedtree
 
+type space =
+  | Value
+  | Type
+  | Module_type
+  | Class
+  | Class_type
+  | Constructor of string
+  | Field of string
+
 type t = {
   fingerprint : string list;
   used : (string * string) list;
@@ -8,6 +17,7 @@ type t = {
   module_uses : string list;
   imports : string list;
   aliases : string list;
+  resolved : (space * string list) list;
 }
 
 (* Two spellings that name the same thing are made one:
@@ -76,22 +86,52 @@ let global_head p =
   let id = Path.head p in
   if Ident.global id then Some (Ident.name id) else None
 
+(* A path into another compilation unit, as its unit and components, through
+   the unit's own module aliases ([aliases], [module S = Lib.Set], whose
+   components are the target's); [None] through a functor application or an
+   inline record, or for a predefined name. *)
+let unit_path aliases p =
+  let rec go depth acc : Path.t -> _ = function
+    | Pident id -> (
+        match Ident.Tbl.find_opt aliases id with
+        | Some p when depth < 32 -> go (depth + 1) acc p
+        | _ ->
+            if Ident.global id && not (Ident.is_predef id) then
+              Some (Ident.name id :: acc)
+            else None)
+    | Pdot (p, s) -> go depth (s :: acc) p
+    | Papply _ | Pextra_ty _ -> None
+  in
+  match go 0 [] p with Some (_ :: _ :: _ as path) -> Some path | _ -> None
+
 type acc = {
   mutable facts : string list;
   mutable used : (string * string) list;
   mutable values : string list;
   mutable types : string list;
   mutable module_uses : string list;
+  mutable resolved : (space * string list) list;
 }
 
 (* The iterator over a typed tree: every path that resolves a name, as a
    fact. *)
 let iterator acc =
   let add s = acc.facts <- s :: acc.facts in
-  let path tag p = add (tag ^ Path.name p) in
+  (* The modules bound to a path, met before their uses. *)
+  let aliases = Ident.Tbl.create 16 in
+  let resolve space p =
+    Option.iter
+      (fun path -> acc.resolved <- (space, path) :: acc.resolved)
+      (unit_path aliases p)
+  in
+  let path ?space tag p =
+    add (tag ^ Path.name p);
+    Option.iter (fun space -> resolve space p) space
+  in
   let value p ty =
     add ("v:" ^ Path.name p ^ " : " ^ print Printtyp.type_expr ty);
-    acc.values <- Path.last p :: acc.values
+    acc.values <- Path.last p :: acc.values;
+    resolve Value p
   in
   (* [used] keys a constructor or field by its type's path, through module
      aliases, so that it can be told apart from a namesake elsewhere. The
@@ -101,12 +141,17 @@ let iterator acc =
   let cstr env (c : Data_types.constructor_description) =
     let ty = Data_types.cstr_res_type_path c in
     add ("c:" ^ c.cstr_name ^ "/" ^ Path.name ty);
+    (match c.cstr_tag with
+    | Cstr_extension _ -> ()
+    | Cstr_constant _ | Cstr_block _ | Cstr_unboxed ->
+        resolve (Constructor c.cstr_name) ty);
     acc.types <- Path.last ty :: acc.types;
     acc.used <- (owner env ty, c.cstr_name) :: acc.used
   in
   let label env ~use (l : Data_types.label_description) =
     let ty = Data_types.lbl_res_type_path l in
     add ("l:" ^ l.lbl_name ^ "/" ^ Path.name ty);
+    resolve (Field l.lbl_name) ty;
     acc.types <- Path.last ty :: acc.types;
     if use then acc.used <- (owner env ty, l.lbl_name) :: acc.used
   in
@@ -123,7 +168,7 @@ let iterator acc =
             label env l
               ~use:(match def with Overridden _ -> true | Kept _ -> false))
           fields
-    | Texp_new (p, _, _) -> path "k:" p
+    | Texp_new (p, _, _) -> path ~space:Class "k:" p
     | Texp_letop { let_; ands; _ } ->
         List.iter
           (fun (b : binding_op) -> value b.bop_op_path b.bop_op_type)
@@ -142,7 +187,7 @@ let iterator acc =
     List.iter
       (fun (extra, _, _) ->
         match extra with
-        | Tpat_type (p, _) -> path "t:" p
+        | Tpat_type (p, _) -> path ~space:Type "t:" p
         | Tpat_open (p, _, _) -> path "o:" p
         | _ -> ())
       p.pat_extra;
@@ -151,11 +196,23 @@ let iterator acc =
   let typ it (t : core_type) =
     (match t.ctyp_desc with
     | Ttyp_constr (p, _, _) ->
-        path "t:" p;
+        path ~space:Type "t:" p;
         acc.types <- Path.last p :: acc.types
-    | Ttyp_class (p, _, _) -> path "k:" p
+    | Ttyp_class (p, _, _) -> path ~space:Class_type "k:" p
     | _ -> ());
     super.typ it t
+  in
+  let module_binding it (mb : module_binding) =
+    (match (mb.mb_id, mb.mb_expr.mod_desc) with
+    | Some id, Tmod_ident (p, _) -> Ident.Tbl.replace aliases id p
+    | _ -> ());
+    super.module_binding it mb
+  in
+  let module_declaration it (md : module_declaration) =
+    (match (md.md_id, md.md_type.mty_desc) with
+    | Some id, Tmty_alias (p, _) -> Ident.Tbl.replace aliases id p
+    | _ -> ());
+    super.module_declaration it md
   in
   let module_expr it (m : module_expr) =
     (match m.mod_desc with
@@ -169,7 +226,7 @@ let iterator acc =
   in
   let module_type it (m : module_type) =
     (match m.mty_desc with
-    | Tmty_ident (p, _) -> path "s:" p
+    | Tmty_ident (p, _) -> path ~space:Module_type "s:" p
     | Tmty_alias (p, _) -> path "m:" p
     | _ -> ());
     super.module_type it m
@@ -181,7 +238,9 @@ let iterator acc =
     super.with_constraint it c
   in
   let class_expr it (c : class_expr) =
-    (match c.cl_desc with Tcl_ident (p, _, _) -> path "k:" p | _ -> ());
+    (match c.cl_desc with
+    | Tcl_ident (p, _, _) -> path ~space:Class "k:" p
+    | _ -> ());
     super.class_expr it c
   in
   let extension_constructor it (e : extension_constructor) =
@@ -202,6 +261,8 @@ let iterator acc =
     expr;
     pat;
     typ;
+    module_binding;
+    module_declaration;
     module_expr;
     module_type;
     with_constraint;
@@ -286,7 +347,14 @@ let read file =
   Lexer.init ();
   let cmt = Cmt_format.read_cmt file in
   let acc =
-    { facts = []; used = []; values = []; types = []; module_uses = [] }
+    {
+      facts = [];
+      used = [];
+      values = [];
+      types = [];
+      module_uses = [];
+      resolved = [];
+    }
   in
   let it = iterator acc in
   let tag, sg =
@@ -318,6 +386,7 @@ let read file =
           if name = cmt.cmt_modname || crc <> None then None else Some name)
         cmt.cmt_imports
       |> List.sort_uniq compare;
+    resolved = List.sort_uniq compare acc.resolved;
   }
 
 let union a b =
@@ -338,4 +407,5 @@ let union a b =
             ((List.mem n a.imports && not (List.mem n a.aliases))
             || (List.mem n b.imports && not (List.mem n b.aliases))))
         (merge a.aliases b.aliases);
+    resolved = merge a.resolved b.resolved;
   }
