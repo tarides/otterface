@@ -2,6 +2,26 @@
 
 Completed work, most recent first.
 
+## 2026-12-30: pruning reaches its fixpoint a pass sooner (#24)
+
+`Prune.run` repeats passes until one changes nothing, and each pass pruned
+the mocks in the order of their list, alphabetical: on `lib/sig/deps.ml` it
+took three passes. The second removed what the first could not yet:
+`Asttypes`' items named by `Parsetree`, pruned after it; `Parsetree`'s items
+named only by definitions the first pass made abstract; the mocks the first
+pass emptied. The third only confirmed. A pass now prunes each mock after
+the mocks that use it, prunes a mock's items again whenever its features
+changed, and removes a mock as soon as no item is left. `deps.ml` and every
+unit of `@selftest` reach the fixpoint in two passes instead of three, with
+the same `.mlo`, as in every cram test. On `deps.ml`, 2192 checks instead of
+2324, 9.4 s instead of 10.2 s; on the three-unit library of `@selftest`,
+6572 checks instead of 7201, 48 s instead of 49 s. Since rejected checks
+cost almost nothing (#21), the confirming pass was already cheap; each of
+the three changes alone saved less, or added checks. With this and #21,
+`@selftest` takes four minutes and `@selftest-full` 62 (77 before), every
+rejected candidate compiled anyway (`OTTERFACE_VERIFY_UNBOUND`); the
+documented durations say so.
+
 ## 2026-12-30: candidates that leave a name unbound are rejected before compiling (#21)
 
 Most of otterface's checks started the compiler on a candidate that could

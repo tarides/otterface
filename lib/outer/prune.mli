@@ -25,4 +25,10 @@ val run : ?log:(string -> unit) -> Check.t -> Mock.t list -> Mock.t list
     same inside submodules and functor results. Functor parameters and module
     type definitions are not entered: they are contravariant or invariant, and
     shrinking them would make the real interface stop matching. Constructors and
-    fields are never removed. *)
+    fields are never removed.
+
+    Each pass removes whole modules, then shrinks each module left after the
+    modules that use it: its items, the module itself if no item is left, its
+    features (everything above but removals), its items again whenever the
+    features changed, and its submodules. Passes repeat until one changes
+    nothing. *)
