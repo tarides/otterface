@@ -15,8 +15,8 @@ opam exec -- dune build @selftest-full   # about 80 minutes
 
 `dune runtest` is the check a change must pass. The tests
 (`test/mockerface/*.t`, `test/otterface/*.t`, `test/ddmin`, `test/mockdir`,
-`test/merge`, `test/self/mockerface.sh`) include checks over whole
-libraries: every Stdlib interface, and every interface of
+`test/merge`, `test/unbound`, `test/self/mockerface.sh`) include checks
+over whole libraries: every Stdlib interface, and every interface of
 compiler-libs.common and unix, prints to source that recompiles and prints
 again identically, equivalent to the real interface; failing stubs and
 hooks for each compile. mockerface also runs on the tools' own interfaces and on cmdliner,

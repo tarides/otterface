@@ -181,10 +181,14 @@ it, and no single operation applies without breaking either.
 
 ## Options and limits
 
-- `-v` reports progress and the number of checks. Each check compiles the
-  mocks that changed and the unit, in about 0.1 s for a unit using
-  compiler-libs, which takes a few thousand checks: the units of this
-  repository take from a few seconds to a few minutes each.
+- `-v` reports progress, the number of checks, and how many of them were
+  rejected before compiling. Most candidates remove a declaration that the
+  unit or a kept item still names: such a candidate is rejected on that
+  unbound name, without starting the compiler. Any other check compiles the
+  mocks that changed and the unit, in about 0.06 s for a unit using
+  compiler-libs. `lib/sig/deps.ml`, a unit of this repository over
+  compiler-libs, takes 2324 checks, 2191 of them rejected, in about ten
+  seconds.
 - By default `Stdlib` and `CamlinternalFormatBasics` stay real and the
   `Stdlib__X` modules the unit imports are mocked. `--mock-stdlib` mocks
   them too; check the result with `ocamlc -nostdlib -nocwd -I mocks`.

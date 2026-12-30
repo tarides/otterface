@@ -24,10 +24,14 @@ type t = {
   env : Env.t Lazy.t;
   stdlib_map : (string * Parsetree.signature) list Lazy.t;
   memo : (string, bool) Hashtbl.t;
+  uses : (Walk.space * string list) list;
+      (** The names the units resolve into other units ({!Walk.t.resolved}). *)
   matched : (string, int * (unit, string) result) Hashtbl.t;
       (** Whether each real interface matched its mock, and the compilation of
           the mock it was matched against ({!Mockdir.compilation}). *)
   mutable checks : int;
+  mutable rejected : int;
+      (** The checks whose candidate leaves a name unbound ({!Unbound}). *)
   interfaces : (string * string) list;
       (** Units whose interface is written by hand ([--interface]): unit, file.
       *)
@@ -210,8 +214,12 @@ let setup units mode ~interfaces ~work =
         (real_load_path ();
          Mockdir.real_maps [] []);
     memo = Hashtbl.create 256;
+    uses =
+      List.sort_uniq compare
+        (List.concat_map (fun u -> u.reference.resolved) units);
     matched = Hashtbl.create 64;
     checks = 0;
+    rejected = 0;
     interfaces;
   }
 
@@ -270,6 +278,7 @@ let library checks ~work =
 let units t = List.map (fun u -> u.cmd.name) t.units
 let used t = List.concat_map (fun u -> u.reference.used) t.units
 let checks t = t.checks
+let rejected t = t.rejected
 let real_load_path t = init_load_path t.units
 let interface t name = List.assoc_opt name t.interfaces
 
@@ -479,6 +488,21 @@ let involved mocks facts =
     mocks
 
 let debug = Sys.getenv_opt "OTTERFACE_DEBUG" <> None
+let verify = Sys.getenv_opt "OTTERFACE_VERIFY_UNBOUND" <> None
+
+(* A name the candidate leaves unbound, as the mocks are compiled: the real
+   units of the mode beside them, Stdlib opened unless the commands see
+   none. *)
+let unbound t mocks =
+  Unbound.find
+    {
+      mocks = List.map (fun (m : Mock.t) -> (m.name, m.signature)) mocks;
+      real =
+        List.map (fun n -> (n, List.assoc_opt n (maps t))) (real_units t.mode);
+      opaque_units = units t;
+      stdlib = not t.nopervasives;
+    }
+    ~uses:t.uses
 
 (* The real interface of [m] matches its compiled mock: the mock demands
    nothing more. Removing a declaration can make a name elsewhere in the
@@ -602,7 +626,29 @@ let check t mocks =
   | Some ok -> ok
   | None ->
       t.checks <- t.checks + 1;
-      let ok = run t mocks texts = Passes in
+      (* A candidate that leaves a name unbound fails without compiling;
+         with OTTERFACE_VERIFY_UNBOUND, it is compiled anyway, and must
+         fail. *)
+      let unbound = unbound t mocks in
+      Option.iter
+        (fun name ->
+          t.rejected <- t.rejected + 1;
+          if debug then prerr_endline ("otterface: check rejected: " ^ name))
+        unbound;
+      let ok =
+        match unbound with
+        | Some _ when not verify -> false
+        | _ -> (
+            let ok = run t mocks texts = Passes in
+            match unbound with
+            | Some name when ok ->
+                error
+                  "a candidate passed the check that the search for unbound \
+                   names rejected (%s): this is a bug of otterface, please \
+                   report it"
+                  name
+            | _ -> ok)
+      in
       Hashtbl.add t.memo key ok;
       ok
 

@@ -93,13 +93,20 @@ val order : t -> Mock.t list -> Mock.t list
 (** In compilation order. *)
 
 val check : t -> Mock.t list -> bool
-(** Compiles the mocks, checks that each real interface matches its mock (only
-    for the mocks recompiled), compiles the unit (each unit of a library, in
-    build order) against the mocks alone, and compares its {!Walk.fingerprint}
-    with the reference's. Memoized. *)
+(** Fails without compiling when the mocks leave a name unbound ({!Unbound}).
+    Otherwise compiles the mocks, checks that each real interface matches its
+    mock (unless its verdict holds from the mock's last compilation), compiles
+    the unit (each unit of a library, in build order) against the mocks alone,
+    and compares its {!Walk.fingerprint} with the reference's. Memoized. With
+    [OTTERFACE_VERIFY_UNBOUND] set, a candidate that leaves a name unbound is
+    compiled anyway, and raises [Error] if it passes. *)
 
 val checks : t -> int
 (** The number of checks run (memoized ones excluded). *)
+
+val rejected : t -> int
+(** The number of checks that failed on an unbound name, without compiling (with
+    [OTTERFACE_VERIFY_UNBOUND], compiled anyway). *)
 
 val contract : t -> Mock.t list -> unit
 (** Checks that each real interface matches its mock: the mocks demand nothing

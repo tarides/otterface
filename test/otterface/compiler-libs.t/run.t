@@ -39,3 +39,15 @@ itself real.
   $ ocamlc -c -nostdlib -nocwd -I real -I mocks -strict-sequence \
   >   -strict-formats -short-paths -no-alias-deps -o main.cmo main.ml && echo sound
   sound
+
+Most candidates are rejected before compiling, on a name they leave
+unbound. With OTTERFACE_VERIFY_UNBOUND, each is compiled anyway and must
+fail the check: the outerface is the same.
+
+  $ OTTERFACE_VERIFY_UNBOUND=1 otterface -o verified.mlo -- ocamlc \
+  >   -w @1..3@5..28@31..39@43@46..47@49..57@61..62@67@69-40 \
+  >   -strict-sequence -strict-formats -short-paths -keep-locs -g -bin-annot \
+  >   -bin-annot-occurrences -I objs -I "$W/compiler-libs" -no-alias-deps \
+  >   -opaque -o objs/dune__exe__Main.cmo -c -impl main.ml &&
+  >   cmp main.mlo verified.mlo && echo same
+  same

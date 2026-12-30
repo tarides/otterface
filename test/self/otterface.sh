@@ -15,6 +15,8 @@
 #
 # Outerfaces are checked with only Stdlib itself real: a Stdlib__X missing
 # from the mocks must not be found in the standard library directory.
+# Otterface compiles the candidates it rejects on an unbound name anyway, and
+# stops if one passes (OTTERFACE_VERIFY_UNBOUND).
 # Exits non-zero when a step does not give the expected outcome.
 #
 # Usage: otterface.sh MOCKERFACE OTTERFACE BUILD_ROOT CMDLINER quick|full
@@ -28,6 +30,7 @@
 #               5, 6 (everything) and 7, about 80 minutes
 # Run it with: opam exec -- dune build @selftest (quick) or @selftest-full
 set -eu
+export OTTERFACE_VERIFY_UNBOUND=1
 
 # The current directory as the tools can read it: under Cygwin (Windows),
 # with a drive letter, not as /cygdrive/d/...

@@ -107,13 +107,14 @@ let run verbose mock_stdlib source_names interfaces output args =
           interfaces
       in
       (* The check of the outerface, its mocks, and the checks run before it
-         (of each unit of a library). *)
-      let check, mocks, before =
+         (of each unit of a library): checks, and those rejected without
+         compiling. *)
+      let check, mocks, (before, rejected_before) =
         match cmds with
         | [ cmd ] ->
             let check, mocks = start ~log ~work cmd in
             used mocks;
-            (check, Prune.run ~log check mocks, 0)
+            (check, Prune.run ~log check mocks, (0, 0))
         | _ ->
             (* A library: each unit alone, then the merge of their mocks,
                pruned again by checks of the whole library. *)
@@ -147,13 +148,17 @@ let run verbose mock_stdlib source_names interfaces output args =
             let mocks = Prune.start_merged ~log check mocks in
             ( check,
               Prune.run ~log check mocks,
-              List.fold_left (fun n (c, _) -> n + Check.checks c) 0 units )
+              List.fold_left
+                (fun (n, r) (c, _) ->
+                  (n + Check.checks c, r + Check.rejected c))
+                (0, 0) units )
       in
       let mocks = Check.order check mocks in
       Check.contract check mocks;
       log
-        (Printf.sprintf "%d checks in %.1f s"
+        (Printf.sprintf "%d checks (%d rejected before compiling) in %.1f s"
            (before + Check.checks check)
+           (rejected_before + Check.rejected check)
            (Unix.gettimeofday () -. t0));
       let source_names =
         if source_names then Some (Check.stdlib_aliases check) else None

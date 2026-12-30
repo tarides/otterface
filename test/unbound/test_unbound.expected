@@ -1,0 +1,39 @@
+a predefined type: not rejected; compiles
+a type of Stdlib: not rejected; compiles
+Stdlib's alias to a unit with no mock: rejected (B: unbound type List.t); a mock fails
+Stdlib's alias to a mock: not rejected; compiles
+a type of another mock: not rejected; compiles
+a type another mock does not declare: rejected (B: unbound type A.t); a mock fails
+a unit with no mock: rejected (B: unbound type Missing.t); a mock fails
+a type of a submodule: not rejected; compiles
+a type a submodule does not declare: rejected (B: unbound type M.t); a mock fails
+a functor's parameter: not rejected; compiles
+a name an include may bind: not rejected; a mock fails
+an unused alias to a unit with no mock: not rejected; compiles
+a used alias to a unit with no mock: rejected (B: unbound type M.t); a mock fails
+a type of a module type: not rejected; compiles
+a type a module type does not declare: rejected (B: unbound type X.t); a mock fails
+a type of an abstract module type: not rejected; a mock fails
+recursive modules: not rejected; compiles
+a nonrecursive type: not rejected; compiles
+a class type: not rejected; compiles
+a class type no item declares: rejected (B: unbound class type c); a mock fails
+a package type: not rejected; compiles
+a package type no item declares: rejected (B: unbound module type S); a mock fails
+the left side of a with constraint: not rejected; compiles
+the right side of a with constraint: rejected (B: unbound type u); a mock fails
+a type declared after its use: not rejected; a mock fails
+an extended type: not rejected; compiles
+an extended type no mock declares: rejected (B: unbound type A.t); a mock fails
+a local open: not rejected; compiles
+a substitution: not rejected; compiles
+a value the unit uses: not rejected; compiles
+a value the unit uses, removed: rejected (the unit: unbound value A.v); the unit fails
+a unit the unit uses, removed: rejected (the unit: unbound value A.v); the unit fails
+a constructor of a type made abstract: rejected (the unit: unbound constructor X of type A.t); the unit fails
+a field of a type made abstract: rejected (the unit: unbound field f of type A.r); the unit fails
+a value through Stdlib's alias: rejected (the unit: unbound value Stdlib.List.length); the unit fails
+a value through the unit's own alias: rejected (the unit: unbound value A.M.v); the unit fails
+a type through an open: rejected (the unit: unbound type A.t); the unit fails
+a constructor of an extensible type: not rejected; the unit fails
+a module type the unit uses: rejected (the unit: unbound module type A.S); the unit fails
