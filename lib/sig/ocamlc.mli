@@ -25,12 +25,14 @@ val nopervasives : string -> bool
     standard library: [Stdlib] and [CamlinternalFormatBasics]. *)
 
 val run : ?quiet:bool -> string -> string list -> int
-(** [run exe args] runs [exe] and returns its exit status. With [~quiet:true]
-    its output is discarded. *)
+(** [run exe args] runs [exe], found on the [PATH] unless it names a file,
+    without a shell, and returns its exit status (255 when a signal ended it).
+    With [~quiet:true] its output is discarded. Raises [Error] when [exe] cannot
+    be started. *)
 
 val capture : string -> string list -> int * string
-(** [capture exe args] runs [exe] and returns its exit status and its output
-    (standard output and error, interleaved). *)
+(** [capture exe args] runs [exe] as {!run} does and returns its exit status and
+    its output (standard output and error, interleaved). *)
 
 val compile : ?quiet:bool -> t -> dir:string -> name:string -> string -> unit
 (** [compile t ~dir ~name file] compiles [file], the [.mli] or [.ml] of unit

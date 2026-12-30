@@ -50,6 +50,25 @@ printed as VERSION, so that the test passes with any OCaml 5.5.x.
   mockerface: error: FAKE -version printed "4.14.0", but mockerface was built with OCaml VERSION
   exit 1
 
+A compiler that cannot be started is named. Where the system starts a
+process by forking, the failure is the child's exit status; the message
+then ends with -version.
+
+  $ { mockerface --ocamlc ./no-such-ocamlc foo.mlo -o out; echo "exit $?"; } 2>&1 |
+  >   tr -d '\r' | sed -e 's/\(cannot run [^ :]*\).*/\1/'
+  mockerface: error: cannot run ./no-such-ocamlc
+  exit 1
+
+An argument holding a space reaches the compiler whole, since no shell
+starts it.
+
+  $ mkdir 'dep dir' && cp dep/other.mli 'dep dir/' && ocamlc -c 'dep dir/other.mli'
+  $ mockerface --stubs -I 'dep dir' bar.mlo -o 'out dir' && ls 'out dir'
+  bar.cmi
+  bar.cmo
+  bar.ml
+  bar.mli
+
 --open: the .mli files of a dune wrapped library refer to their siblings by
 their short names.
 
