@@ -37,3 +37,18 @@ a value through the unit's own alias: rejected (the unit: unbound value A.M.v); 
 a type through an open: rejected (the unit: unbound type A.t); the unit fails
 a constructor of an extensible type: not rejected; the unit fails
 a module type the unit uses: rejected (the unit: unbound module type A.S); the unit fails
+a with module constraint, which adds components: not rejected; compiles
+a value through a with module constraint: not rejected; compiles
+a name an include may bind in a submodule: not rejected; compiles
+a module an include may bind in a submodule: not rejected; compiles
+one of the library's own units: not rejected; a mock fails
+an alias of itself: not rejected; a mock fails
+a package type in a local open: not rejected; compiles
+module type of: not rejected; compiles
+a local open in a class type: not rejected; compiles
+a module substitution: not rejected; compiles
+the type of a class: not rejected; compiles
+a class the unit instantiates, made a class type: rejected (the unit: unbound class A.c); the unit fails
+a class type the unit names: not rejected; compiles
+a class type the unit names, removed: rejected (the unit: unbound class type A.c); the unit fails
+a type pattern: rejected (the unit: unbound type A.t); the unit fails

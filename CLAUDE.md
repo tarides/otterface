@@ -332,12 +332,20 @@ Rules, each from a real failure:
   enclosing signature counts, before or after the name; every reading of a
   module name is tried (a local module, a unit, a component of Stdlib); and
   what it does not model (`include`, `open`, functors, `module type of`,
-  abstract module types, units whose interface is not at hand) may bind the
-  name. The target of a module alias is not a use: `-no-alias-deps`
+  `with module` constraints, whose module has the components of the one it
+  is given, abstract module types, units whose interface is not at hand) may
+  bind the name. The target of a module alias is not a use: `-no-alias-deps`
   compiles `module X = Missing`. A false rejection keeps an item that could
   go, and breaks 1-minimality: `OTTERFACE_VERIFY_UNBOUND=1` compiles every
   rejected candidate anyway and stops otterface if one passes; the
-  self-tests and `test/otterface/compiler-libs.t` set it;
+  self-tests and `test/otterface/compiler-libs.t` set it. Without it,
+  `Check.diagnose` stops using `Unbound` for the run when it rejects the
+  starting mocks, which compile;
+- only `Ocamlc.Error` means that the compiler refused a candidate. One that
+  could not be started, or that a signal killed, raises `Ocamlc.Cannot_run`
+  and ends the run: counted as a refusal, it would keep an item that could
+  go. An answer of the compiler (`-version`, `-where`) is read from its
+  standard output alone: a warning may come before it on the other;
 - the check runs with `-nostdlib` plus a directory holding only the real
   `stdlib.cmi` and `camlinternalFormatBasics.cmi` (their mocks with
   `--mock-stdlib`): with the standard library directory on the load path, a

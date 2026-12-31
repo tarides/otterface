@@ -181,7 +181,7 @@ let main verbose mock_stdlib source_names interfaces output command =
   | exception Command.Error msg -> fail msg
   | exception Check.Error msg -> fail msg
   | exception Source.Error msg -> fail msg
-  | exception Ocamlc.Error msg -> fail msg
+  | exception (Ocamlc.Error msg | Ocamlc.Cannot_run msg) -> fail msg
   | exception Printer.Unprintable msg -> fail msg
   | exception Deps.Cycle names ->
       fail ("dependency cycle: " ^ String.concat " -> " names)

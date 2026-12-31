@@ -50,6 +50,12 @@ printed as VERSION, so that the test passes with any OCaml 5.5.x.
   mockerface: error: FAKE -version printed "4.14.0", but mockerface was built with OCaml VERSION
   exit 1
 
+A warning that the compiler prints before its version is not read as the
+version.
+
+  $ OCAMLPARAM='foo=1,_' mockerface foo.mlo -o warned 2> /dev/null && echo ok
+  ok
+
 A compiler that cannot be started is named. Where the system starts a
 process by forking, the failure is the child's exit status; the message
 then ends with -version.

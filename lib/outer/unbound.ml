@@ -133,7 +133,12 @@ let rec views_of_mt s depth frame mt =
             | Some (None, _) | None -> [ Unknown_module ])
           (modtypes s depth frame lid.txt)
     | Pmty_alias lid -> modules s (depth + 1) frame lid.txt
-    | Pmty_with (mt, _) -> views_of_mt s (depth + 1) frame mt
+    | Pmty_with (mt, cs) ->
+        (* [with module N = P] gives [N] the components of [P], which the
+           constrained module type does not list. *)
+        if List.exists (function Pwith_module _ -> true | _ -> false) cs then
+          [ Unknown_module ]
+        else views_of_mt s (depth + 1) frame mt
     | Pmty_functor _ | Pmty_typeof _ | Pmty_extension _ -> [ Unknown_module ]
 
 and component_modules s depth view name =

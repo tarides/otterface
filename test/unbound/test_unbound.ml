@@ -29,14 +29,14 @@ let real_stdlib =
   Mockdir.init_load_path [];
   List.assoc "Stdlib" (Mockdir.real_maps [] [])
 
-let scope mocks =
+let scope ?(opaque = []) mocks =
   {
     Unbound.mocks =
       List.map
         (fun (name, text) -> (name, Parse.interface (Lexing.from_string text)))
         mocks;
     real = [ ("Stdlib", Some real_stdlib); ("CamlinternalFormatBasics", None) ];
-    opaque_units = [];
+    opaque_units = opaque;
     stdlib = true;
   }
 
@@ -99,7 +99,7 @@ let compile mocks unit =
 
 let wrong = ref false
 
-let case ?unit ?reference title candidate =
+let case ?opaque ?unit ?reference title candidate =
   let uses =
     match (unit, reference) with
     | Some _, Some reference -> (
@@ -109,7 +109,7 @@ let case ?unit ?reference title candidate =
     | _ -> None
   in
   let verdict =
-    Unbound.find (scope candidate)
+    Unbound.find (scope ?opaque candidate)
       ~uses:(match uses with Some w -> w.resolved | None -> [])
   in
   let outcome =
@@ -214,6 +214,76 @@ let () =
     [ ("A", "type t = ..\n") ];
   case "a module type the unit uses" ~unit:"module type T = A.S\n"
     ~reference:[ ("A", "module type S = sig end\n") ]
+    [ ("A", "") ];
+  case "a with module constraint, which adds components"
+    [
+      ("A", "module P : sig type t type extra end\n");
+      ( "B",
+        "module type S = sig module N : sig type t end end\n\
+         module X : S with module N = A.P\n\
+         val x : X.N.extra\n" );
+    ];
+  case "a value through a with module constraint" ~unit:"let n = B.X.N.v\n"
+    ~reference:
+      [
+        ( "B",
+          "module P : sig val v : int end\n\
+           module type S = sig module N : sig end end\n\
+           module X : S with module N = P\n" );
+      ]
+    [
+      ( "B",
+        "module P : sig val v : int end\n\
+         module type S = sig module N : sig end end\n\
+         module X : S with module N = P\n" );
+    ];
+  case "a name an include may bind in a submodule"
+    [
+      ( "B",
+        "module type S = sig type t end\n\
+         module M : sig include S end\n\
+         val x : M.t\n" );
+    ];
+  case "a module an include may bind in a submodule"
+    [
+      ( "B",
+        "module type S = sig module N : sig type t end end\n\
+         module M : sig include S end\n\
+         val x : M.N.t\n" );
+    ];
+  case "one of the library's own units" ~opaque:[ "Own" ]
+    [ ("B", "val x : Own.t\n") ];
+  case "an alias of itself" [ ("B", "module List = List\nval x : List.t\n") ];
+  case "a package type in a local open"
+    [
+      ( "B",
+        "module M : sig module type S = sig end end\nval m : M.((module S))\n"
+      );
+    ];
+  case "module type of"
+    [ ("A", "type t\n"); ("B", "module M : module type of A\nval x : M.t\n") ];
+  case "a local open in a class type"
+    [
+      ( "B",
+        "module M : sig type t end\n\
+         class c : let open M in object method m : t end\n" );
+    ];
+  case "a module substitution"
+    [ ("A", "type t\n"); ("B", "module M := A\nval x : M.t\n") ];
+  case "the type of a class"
+    [ ("B", "class c : object method m : int end\nval x : c\n") ];
+  case "a class the unit instantiates, made a class type"
+    ~unit:"let o = new A.c\n"
+    ~reference:[ ("A", "class c : object method m : int end\n") ]
+    [ ("A", "class type c = object method m : int end\n") ];
+  case "a class type the unit names" ~unit:"let f (x : #A.c) = x#m\n"
+    ~reference:[ ("A", "class c : object method m : int end\n") ]
+    [ ("A", "class type c = object method m : int end\n") ];
+  case "a class type the unit names, removed" ~unit:"let f (x : #A.c) = x#m\n"
+    ~reference:[ ("A", "class c : object method m : int end\n") ]
+    [ ("A", "") ];
+  case "a type pattern" ~unit:"let f = function #A.t -> 1\n"
+    ~reference:[ ("A", "type t = [ `X | `Y ]\n") ]
     [ ("A", "") ];
   if !wrong then begin
     prerr_endline "a candidate the search rejects compiles";

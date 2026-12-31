@@ -187,8 +187,8 @@ it, and no single operation applies without breaking either.
   unbound name, without starting the compiler. Any other check compiles the
   mocks that changed and the unit, in about 0.06 s for a unit using
   compiler-libs. `lib/sig/deps.ml`, a unit of this repository over
-  compiler-libs, takes 2192 checks, 2062 of them rejected, in under ten
-  seconds.
+  compiler-libs, takes about 2200 checks, more than nine in ten of them
+  rejected, in about ten seconds.
 - By default `Stdlib` and `CamlinternalFormatBasics` stay real and the
   `Stdlib__X` modules the unit imports are mocked. `--mock-stdlib` mocks
   them too; check the result with `ocamlc -nostdlib -nocwd -I mocks`.
