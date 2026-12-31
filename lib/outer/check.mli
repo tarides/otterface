@@ -86,18 +86,22 @@ type outcome =
           differently, and then the mocked units the paths of the differing
           names start from. *)
 
-val diagnose : t -> Mock.t list -> outcome
-(** A check that says why it fails; not memoized. *)
+val diagnose : ?log:(string -> unit) -> t -> Mock.t list -> outcome
+(** A check that says why it fails; not memoized, and never rejected without
+    compiling. When the mocks pass although {!Unbound} finds a name they leave
+    unbound, the search is wrong: {!check} no longer uses it, and [log] says so;
+    with [OTTERFACE_VERIFY_UNBOUND] set, raises [Error]. *)
 
 val order : t -> Mock.t list -> Mock.t list
 (** In compilation order. *)
 
 val check : t -> Mock.t list -> bool
-(** Fails without compiling when the mocks leave a name unbound ({!Unbound}).
-    Otherwise compiles the mocks, checks that each real interface matches its
-    mock (unless its verdict holds from the mock's last compilation), compiles
-    the unit (each unit of a library, in build order) against the mocks alone,
-    and compares its {!Walk.fingerprint} with the reference's. Memoized. With
+(** Fails without compiling when the mocks leave a name unbound ({!Unbound}),
+    unless {!diagnose} found that search wrong. Otherwise compiles the mocks,
+    checks that each real interface matches its mock (unless its verdict holds
+    from the mock's last compilation), compiles the unit (each unit of a
+    library, in build order) against the mocks alone, and compares its
+    {!Walk.fingerprint} with the reference's. Memoized. With
     [OTTERFACE_VERIFY_UNBOUND] set, a candidate that leaves a name unbound is
     compiled anyway, and raises [Error] if it passes. *)
 

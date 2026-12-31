@@ -2,6 +2,24 @@
 
 Completed work, most recent first.
 
+## 2026-12-31: fixes from the review of the faster checks
+
+`Unbound` read `S with module N = P` as `S`, so a name that only `P` gives
+`N` looked unbound. With such an interface given by `--interface`, every
+candidate was rejected, and otterface wrote unpruned mocks without an error.
+It now takes such a module as unknown. When the search rejects the starting
+mocks, which compile, otterface goes on without it and says so with `-v`
+(with `OTTERFACE_VERIFY_UNBOUND`, it stops). `test/unbound` gains 15
+candidates for rules that could be broken with every test passing.
+
+A compiler that cannot be started, or that a signal kills, now stops the
+run (`Ocamlc.Cannot_run`): it counted as refusing the candidate, which kept
+items that could go. The compiler's version and `-where` are read from its
+standard output alone: a warning on the other, as with an unknown key in
+`OCAMLPARAM`, made mockerface refuse the right compiler (since #22) and
+otterface look for `stdlib.cmi` in the wrong place. Since #22 a script given
+as the compiler needs a `#!` line, which `ocamlc.mli` now says.
+
 ## 2026-12-30: pruning reaches its fixpoint a pass sooner (#24)
 
 `Prune.run` repeats passes until one changes nothing, and each pass pruned

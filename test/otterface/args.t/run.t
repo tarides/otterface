@@ -21,6 +21,12 @@ TMPDIR, or TEMP on Windows), on the load path of every check.
   $ TMPDIR='tmp dir' TEMP='tmp dir' otterface -- ocamlc -c -I 'dep dir' 'src dir/qux.ml'
   module Baz : sig val x : int end
 
+A warning that the compiler prints is not read as part of its answers
+(-version, -where).
+
+  $ OCAMLPARAM='foo=1,_' otterface -- ocamlc -c -I . foo.ml 2> /dev/null
+  module Bar : sig val x : int end
+
 --version prints the release.
 
   $ otterface --version

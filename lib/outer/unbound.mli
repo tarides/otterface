@@ -6,10 +6,11 @@
     use declares is unbound: every item of an enclosing signature counts, before
     or after the name, and every reading of a module name (a local module, a
     compilation unit, a component of Stdlib). Whatever is not modelled (an
-    [include], an [open], a functor, [module type of], an abstract module type,
-    a unit whose interface is not at hand) may bind the name. A candidate
-    rejected here would fail the check: the compiler would not compile it, or
-    the unit would lose a fact of its fingerprint. *)
+    [include], an [open], a functor, [module type of], a [with module]
+    constraint, an abstract module type, a unit whose interface is not at hand)
+    may bind the name. A candidate rejected here would fail the check: the
+    compiler would not compile it, or the unit would lose a fact of its
+    fingerprint. *)
 
 type scope = {
   mocks : (string * Parsetree.signature) list;

@@ -189,7 +189,7 @@ let mock stubs hooks includes opens exe out inputs =
   match run stubs hooks includes opens exe out inputs with
   | () -> 0
   | exception Source.Error msg -> fail msg
-  | exception Ocamlc.Error msg -> fail msg
+  | exception (Ocamlc.Error msg | Ocamlc.Cannot_run msg) -> fail msg
   | exception Printer.Unprintable msg -> fail msg
   | exception Mockerface.Stubs.Unsupported msg -> fail msg
   | exception Deps.Cycle names ->

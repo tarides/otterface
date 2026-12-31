@@ -7,8 +7,10 @@ type t = {
 }
 
 exception Error of string
+exception Cannot_run of string
 
 let error fmt = Printf.ksprintf (fun s -> raise (Error s)) fmt
+let cannot_run fmt = Printf.ksprintf (fun s -> raise (Cannot_run s)) fmt
 
 (* Started directly, not through a shell: otterface compiles thousands of
    times per unit, and a shell would start one more process each time. *)
@@ -20,30 +22,32 @@ let start exe args ~stdout ~stderr =
   with
   | pid -> pid
   | exception Unix.Unix_error (e, _, _) ->
-      error "cannot run %s: %s" exe (Unix.error_message e)
+      cannot_run "cannot run %s: %s" exe (Unix.error_message e)
 
-(* The exit status, or 255 when a signal ended the process, as
-   [Sys.command] answers. *)
-let rec wait pid =
+(* The exit status. A process that a signal ended (the kernel's, short of
+   memory) gave no verdict on its input. *)
+let rec wait exe pid =
   match Unix.waitpid [] pid with
   | _, Unix.WEXITED n -> n
-  | _, (Unix.WSIGNALED _ | Unix.WSTOPPED _) -> 255
-  | exception Unix.Unix_error (Unix.EINTR, _, _) -> wait pid
+  | _, (Unix.WSIGNALED _ | Unix.WSTOPPED _) ->
+      cannot_run "%s was killed by a signal" exe
+  | exception Unix.Unix_error (Unix.EINTR, _, _) -> wait exe pid
 
 let run ?(quiet = false) exe args =
   if quiet then
     let null = Unix.openfile Filename.null [ Unix.O_WRONLY; O_CLOEXEC ] 0 in
     Fun.protect
       ~finally:(fun () -> Unix.close null)
-      (fun () -> wait (start exe args ~stdout:null ~stderr:null))
+      (fun () -> wait exe (start exe args ~stdout:null ~stderr:null))
   else begin
     (* What this process printed comes before what the compiler prints. *)
     flush stdout;
     flush stderr;
-    wait (start exe args ~stdout:Unix.stdout ~stderr:Unix.stderr)
+    wait exe (start exe args ~stdout:Unix.stdout ~stderr:Unix.stderr)
   end
 
-let capture exe args =
+let capture ?(stderr = true) exe args =
+  if not stderr then flush Stdlib.stderr;
   let r, w = Unix.pipe ~cloexec:true () in
   let ic = Unix.in_channel_of_descr r in
   Fun.protect
@@ -54,13 +58,14 @@ let capture exe args =
            copy of the pipe. *)
         Fun.protect
           ~finally:(fun () -> Unix.close w)
-          (fun () -> start exe args ~stdout:w ~stderr:w)
+          (fun () ->
+            start exe args ~stdout:w ~stderr:(if stderr then w else Unix.stderr))
       in
       let output = In_channel.input_all ic in
-      (wait pid, output))
+      (wait exe pid, output))
 
 let check_version ~tool t =
-  match capture t.exe [ "-version" ] with
+  match capture ~stderr:false t.exe [ "-version" ] with
   | 0, output -> (
       match String.trim (List.hd (String.split_on_char '\n' output)) with
       | v when v = Sys.ocaml_version -> ()

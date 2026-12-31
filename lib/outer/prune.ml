@@ -8,7 +8,7 @@ let relax ?(log = ignore) check initial ~made ~made_or =
   let rec go relaxed all =
     let strict n = (not all) && not (List.mem n relaxed) in
     let mocks = initial strict in
-    match Check.diagnose check mocks with
+    match Check.diagnose ~log check mocks with
     | Passes ->
         log
           (Printf.sprintf "starting from %d mock%s (%s)" (List.length mocks)

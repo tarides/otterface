@@ -7,6 +7,14 @@
  (deps %{bin:otterface} %{bin:mockerface} %{bin:binary_ast})
  (setup_scripts ../env.sh))
 
+; A shell script stands for the compiler, and signals end processes: not on
+; Windows.
+
+(cram
+ (applies_to compiler-lost)
+ (enabled_if
+  (<> %{os_type} Win32)))
+
 ; dune runs inside the test, and prints its trace as POSIX shell commands
 ; (cd _build/default && ...): the recipe of doc/otterface.md, which needs
 ; dune 3.22, does not apply to Windows.

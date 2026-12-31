@@ -29,6 +29,9 @@ type t = {
   matched : (string, int * (unit, string) result) Hashtbl.t;
       (** Whether each real interface matched its mock, and the compilation of
           the mock it was matched against ({!Mockdir.compilation}). *)
+  mutable search : bool;
+      (** Whether {!check} searches for unbound names: until {!diagnose} finds
+          the search wrong. *)
   mutable checks : int;
   mutable rejected : int;
       (** The checks whose candidate leaves a name unbound ({!Unbound}). *)
@@ -145,7 +148,7 @@ let setup units mode ~interfaces ~work =
   | Full -> ()
   | Default ->
       let where =
-        match Ocamlc.capture exe [ "-where" ] with
+        match Ocamlc.capture ~stderr:false exe [ "-where" ] with
         | 0, out -> String.trim out
         | _ -> error "cannot run %s -where" exe
       in
@@ -218,6 +221,7 @@ let setup units mode ~interfaces ~work =
       List.sort_uniq compare
         (List.concat_map (fun u -> u.reference.resolved) units);
     matched = Hashtbl.create 64;
+    search = true;
     checks = 0;
     rejected = 0;
     interfaces;
@@ -609,9 +613,31 @@ let run t mocks texts =
           | Some outcome -> outcome
           | None -> Passes))
 
-let diagnose t mocks =
+let wrongly_rejected name =
+  error
+    "a candidate passed the check that the search for unbound names rejected \
+     (%s): this is a bug of otterface, please report it"
+    name
+
+let diagnose ?(log = ignore) t mocks =
   t.checks <- t.checks + 1;
-  run t mocks (texts t mocks)
+  let outcome = run t mocks (texts t mocks) in
+  (* Mocks that pass leave no name unbound. If the search finds one, it is
+     wrong about something these mocks hold, and would reject every candidate
+     that keeps it: pruning would stop there, with no error. *)
+  (if outcome = Passes && t.search then
+     match unbound t mocks with
+     | None -> ()
+     | Some name when verify -> wrongly_rejected name
+     | Some name ->
+         t.search <- false;
+         log
+           (Printf.sprintf
+              "the search for unbound names rejects mocks that pass (%s): \
+               every candidate is compiled instead; this is a bug of \
+               otterface, please report it"
+              name));
+  outcome
 
 let check t mocks =
   let texts = texts t mocks in
@@ -629,7 +655,7 @@ let check t mocks =
       (* A candidate that leaves a name unbound fails without compiling;
          with OTTERFACE_VERIFY_UNBOUND, it is compiled anyway, and must
          fail. *)
-      let unbound = unbound t mocks in
+      let unbound = if t.search then unbound t mocks else None in
       Option.iter
         (fun name ->
           t.rejected <- t.rejected + 1;
@@ -641,12 +667,7 @@ let check t mocks =
         | _ -> (
             let ok = run t mocks texts = Passes in
             match unbound with
-            | Some name when ok ->
-                error
-                  "a candidate passed the check that the search for unbound \
-                   names rejected (%s): this is a bug of otterface, please \
-                   report it"
-                  name
+            | Some name when ok -> wrongly_rejected name
             | _ -> ok)
       in
       Hashtbl.add t.memo key ok;
